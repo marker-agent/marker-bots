@@ -6,7 +6,7 @@
 | 폴더 | 내용 |
 | --- | --- |
 | `common/` | 공통 RAG (넣기 스크립트 · 설정) |
-| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangGraph + `POST /chat`) |
+| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`. v1·v2는 체인, v3부터 LangGraph) |
 
 규칙은 [AGENTS.md](AGENTS.md)를 보세요.
 
