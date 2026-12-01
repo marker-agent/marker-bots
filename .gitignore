@@ -1,0 +1,24 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# 편집기·OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 데이터 (PDF·질문은 허깅페이스에서 받음, 커밋하지 않음)
+data/
+*.log
+
+# 벡터 저장소 (common/ingest.py가 만듦)
+.chroma/
