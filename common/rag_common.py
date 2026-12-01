@@ -1,8 +1,8 @@
-"""m1 공통 RAG 설정과 도구.
+"""v1 공통 RAG 설정과 도구.
 
 팀원 모두가 같은 문서 · 같은 자르기 · 같은 임베딩을 쓰도록 값을 한곳에 모아 둔다.
 - 넣기: common/ingest.py 가 이 설정으로 Chroma를 만든다.
-- 꺼내기: 각자 만드는 m1 봇은 load_store()로 같은 Chroma를 연다.
+- 꺼내기: 각자 만드는 v1 봇은 load_store()로 같은 Chroma를 연다.
 
 임베딩을 바꾸면 Chroma를 다시 만들어야 한다 (넣을 때와 찾을 때 모델이 같아야 하니까).
 그래서 저장 폴더 이름에 임베딩 종류를 붙여 섞이지 않게 한다.
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent           # 레포 맨 위
 DATA_DIR = ROOT / "data" / "allganize" / "finance"      # hf download 받은 곳 (git 제외)
 CHROMA_ROOT = ROOT / ".chroma"                          # 벡터 저장소 (git 제외)
 
-# ── m1 공통 설정 (바꾸면 팀 전체가 다시 넣어야 함) ─────────
+# ── v1 공통 설정 (바꾸면 팀 전체가 다시 넣어야 함) ─────────
 DOMAIN = "finance"
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 0
@@ -37,7 +37,7 @@ DEFAULT_EMBEDDING = "hf"
 
 def collection_name(embedding: str) -> str:
     """임베딩마다 다른 이름을 써서 서로 섞이지 않게 한다."""
-    return f"allganize-{DOMAIN}-m1-{embedding}"
+    return f"allganize-{DOMAIN}-v1-{embedding}"
 
 
 def persist_dir(embedding: str) -> Path:
@@ -58,7 +58,7 @@ def make_embeddings(embedding: str = DEFAULT_EMBEDDING):
 
 
 def load_store(embedding: str = DEFAULT_EMBEDDING) -> Chroma:
-    """ingest.py로 만들어 둔 Chroma를 연다. m1 봇의 retrieve 노드에서 쓴다.
+    """ingest.py로 만들어 둔 Chroma를 연다. v1 봇의 retrieve 노드에서 쓴다.
 
     예)
         store = load_store()

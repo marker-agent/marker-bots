@@ -1,12 +1,12 @@
 # marker-bots
 
 [MARKER](https://github.com/marker-agent/marker)가 질문을 던지고 채점할 **평가 대상 챗봇**을 모아 두는 레포예요.
-과제 설명은 팀 노션 "과제: 약관 챗봇 m1 만들기"에 있어요.
+과제 설명은 팀 노션 "과제: 약관 챗봇 v1 만들기"에 있어요.
 
 | 폴더 | 내용 |
 | --- | --- |
 | `common/` | 공통 RAG (넣기 스크립트 · 설정) |
-| `m1-<GitHub아이디>/` | 각자 만드는 m1 봇 (LangGraph + `POST /chat`) |
+| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangGraph + `POST /chat`) |
 
 규칙은 [AGENTS.md](AGENTS.md)를 보세요.
 
@@ -38,7 +38,7 @@ python common/ingest.py            # 만들고 나서 검색 정확도까지 출
 python common/ingest.py --check    # 다시 만들지 않고 정확도만
 ```
 
-- 저장 위치: `.chroma/allganize-finance-m1-hf/` (git에 안 올라가요)
+- 저장 위치: `.chroma/allganize-finance-v1-hf/` (git에 안 올라가요)
 - 임베딩 기본값은 `hf`(`jhgan/ko-sroberta-multitask`, 내 PC에서 무료로 돌아감, 처음에 모델을 한 번 받음)
 - 팀은 이 로컬 임베딩으로 통일했어요. 임베딩이 다르면 점수를 비교할 수 없어요 (`--embedding openai`는 비교 실험용으로만 남겨 둠)
 
@@ -51,21 +51,21 @@ python common/ingest.py --check    # 다시 만들지 않고 정확도만
 | `page` | `4` | **1부터**. 정답의 `target_page_no`와 비교, 형광펜 위치 |
 | `domain` | `finance` | 분야 구분 |
 
-## 3. m1 봇에서 쓰기
+## 3. v1 봇에서 쓰기
 
 ```python
 import sys; sys.path.insert(0, "common")
 from rag_common import load_store
 
-retriever = load_store().as_retriever(search_kwargs={"k": 1})   # m1은 k=1
+retriever = load_store().as_retriever(search_kwargs={"k": 1})   # v1은 k=1
 ```
 
 ## 알려진 문제
 
-- **f03 (`★2019 제1회 증시콘서트 자료집`) 글자가 절반쯤 깨져요.** 조각 68개 중 36개. PDF 안의 글꼴에 글자 대응표가 없어서 PyPDFLoader도 PyMuPDF도 못 읽어요. 이 문서를 정답으로 하는 질문 8개는 m1에서 거의 틀릴 거예요. 고치려면 OCR이 필요해서 m2 이후 과제로 남겨 둬요.
+- **f03 (`★2019 제1회 증시콘서트 자료집`) 글자가 절반쯤 깨져요.** 조각 68개 중 36개. PDF 안의 글꼴에 글자 대응표가 없어서 PyPDFLoader도 PyMuPDF도 못 읽어요. 이 문서를 정답으로 하는 질문 8개는 v1에서 거의 틀릴 거예요. 고치려면 OCR이 필요해서 v2 이후 과제로 남겨 둬요.
 - 그림(image) 질문은 글자가 없어서 검색이 거의 못 찾아요 (hit@5 5%).
 
-## 기준 점수 (m1 설정, 2026-12-01)
+## 기준 점수 (v1 설정, 2026-12-01)
 
 `python common/ingest.py` 결과: 조각 368개
 

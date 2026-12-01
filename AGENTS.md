@@ -4,12 +4,12 @@
 
 ## 이 레포는
 
-**MARKER가 검사할 챗봇(m1, m2, …)** 을 두는 곳이에요. MARKER 본체는 [marker-agent/marker](https://github.com/marker-agent/marker)에 있어요.
+**MARKER가 검사할 챗봇(v1, v2, …)** 을 두는 곳이에요. 이름 규칙: 챗봇은 **v**1, v2…, MARKER는 **m**1, m2… MARKER 본체는 [marker-agent/marker](https://github.com/marker-agent/marker)에 있어요.
 
 | 폴더 | 내용 |
 | --- | --- |
 | `common/` | 공통 RAG: 넣기 스크립트(`ingest.py`)와 설정(`rag_common.py`). 바꾸면 팀 전체가 다시 넣어야 해요 |
-| `m1-<GitHub아이디>/` | 각자 만드는 m1 봇 (LangGraph + `POST /chat`) |
+| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangGraph + `POST /chat`) |
 
 ## 규칙
 
@@ -25,5 +25,5 @@
 ## 이 레포만의 규칙
 
 - `common/`은 모두가 쓰는 공통 설정이에요. 고치는 PR은 팀에 먼저 말하고 리뷰어를 지정해요 (자르기 · 임베딩이 바뀌면 점수를 비교할 수 없어요).
-- 남의 `m1-<아이디>/` 폴더는 고치지 않아요.
+- 남의 `v1-<아이디>/` 폴더는 고치지 않아요.
 - 법률(law) 분야 문서는 넣지 않아요 (W6 봉인 시험용).
