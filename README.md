@@ -10,6 +10,12 @@
 
 규칙은 [AGENTS.md](AGENTS.md)를 보세요.
 
+## 0. 준비 (각자 한 번)
+
+1. 레포 받기: `git clone https://github.com/marker-agent/marker-bots.git`
+2. **Gemini 키는 각자 만들어요.** [Google AI Studio](https://aistudio.google.com/apikey)에서 키를 만들고, `.env.example`을 `.env`로 복사한 뒤 `GOOGLE_API_KEY=`에 넣어요. `.env`는 커밋하지 않아요.
+3. 문서와 Chroma는 GitHub에 없어요. 아래 1 · 2를 따라 **허깅페이스에서 받고 내 PC에서 만들어요.**
+
 ## 1. 문서 받기
 
 팀 HF 조직(`marker-agent`)에 들어와 있어야 받을 수 있어요 (비공개).
