@@ -1,4 +1,4 @@
-"""m1 공통 넣기 스크립트: 금융 PDF 10개 → 1000자 조각 → metadata → Chroma.
+"""v1 공통 넣기 스크립트: 금융 PDF 10개 → 1000자 조각 → metadata → Chroma.
 
 실행 (레포 맨 위에서):
     hf download marker-agent/marker-rag-finance --repo-type dataset --local-dir data/allganize/finance
@@ -106,7 +106,7 @@ def check(embedding: str, data_dir: Path, ks: tuple[int, ...] = (1, 3, 5)) -> No
     """질문 60개로 검색이 정답 쪽을 찾는지 잰다 (수업 07 03_Advanced_RAG 4번과 같은 생각).
 
     hit@k: 위에서 k개 안에 정답 파일의 정답 쪽 조각이 하나라도 있으면 맞음.
-    m1은 k=1로 검색하니 hit@1이 m1 검색의 기준 점수다.
+    v1은 k=1로 검색하니 hit@1이 v1 검색의 기준 점수다.
     """
     store = rc.load_store(embedding)
     questions = [json.loads(line) for line in open(data_dir / "questions_finance.jsonl", encoding="utf-8")]
@@ -133,7 +133,7 @@ def check(embedding: str, data_dir: Path, ks: tuple[int, ...] = (1, 3, 5)) -> No
 
 def main() -> None:
     load_dotenv()  # OPENAI_API_KEY 등은 .env에서
-    parser = argparse.ArgumentParser(description="m1 공통 넣기 스크립트")
+    parser = argparse.ArgumentParser(description="v1 공통 넣기 스크립트")
     parser.add_argument("--embedding", choices=list(rc.EMBEDDINGS), default=rc.DEFAULT_EMBEDDING)
     parser.add_argument("--data-dir", type=Path, default=rc.DATA_DIR)
     parser.add_argument("--check", action="store_true", help="넣지 않고 검색 정확도만 잰다")
