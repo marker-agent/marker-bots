@@ -7,3 +7,8 @@ langchain-google-genai
 pypdf
 python-dotenv
 huggingface_hub[cli]
+
+# 봇 만들기 (그래프 + /chat API)
+langgraph
+fastapi
+uvicorn

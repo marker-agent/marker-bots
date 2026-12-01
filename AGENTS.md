@@ -4,7 +4,7 @@
 
 ## 이 레포는
 
-**MARKER가 검사할 챗봇(v1, v2, …). MARKER 버전은 m1, m2, …로 따로 불러요** 을 두는 곳이에요. MARKER 본체는 [marker-agent/marker](https://github.com/marker-agent/marker)에 있어요.
+**MARKER가 검사할 챗봇(v1, v2, …)** 을 두는 곳이에요. 이름 규칙: 챗봇은 **v**1, v2…, MARKER는 **m**1, m2… MARKER 본체는 [marker-agent/marker](https://github.com/marker-agent/marker)에 있어요.
 
 | 폴더 | 내용 |
 | --- | --- |
