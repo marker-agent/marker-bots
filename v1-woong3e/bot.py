@@ -1,0 +1,57 @@
+"""챗봇 v1 (woong3e): 공통 Chroma에서 조각 1개 찾고 → Gemini가 답하는 LangChain 체인.
+
+혼자 돌려 보기 (레포 어디서든):
+    python v1-woong3e/bot.py "질문"
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "common"))  # 공통 폴더 불러오기
+
+from dotenv import load_dotenv  # noqa: E402
+from langchain_core.documents import Document  # noqa: E402
+from langchain_core.output_parsers import StrOutputParser  # noqa: E402
+from langchain_core.prompts import ChatPromptTemplate  # noqa: E402
+from langchain_google_genai import ChatGoogleGenerativeAI  # noqa: E402
+from rag_common import load_store  # noqa: E402
+
+load_dotenv(ROOT / ".env")
+
+# ── v1 설정 ───────────────────────────────────────────
+MODEL = "gemini-3.8-flash"  # 팀 통일
+TEMPERATURE = 0
+K = 1  # v1은 일부러 조각 1개만
+PROMPT = """다음 자료를 보고 질문에 답해.
+
+자료:
+{context}
+
+질문: {question}"""
+SOURCE_KEYS = ("chunk_id", "source", "page")  # /chat 응답의 sources에 넣을 꼬리표
+
+# ── 부품 ──────────────────────────────────────────────
+retriever = load_store().as_retriever(search_kwargs={"k": K})
+prompt = ChatPromptTemplate.from_template(PROMPT)
+llm = ChatGoogleGenerativeAI(model=MODEL, temperature=TEMPERATURE)
+answer_chain = prompt | llm | StrOutputParser()
+
+
+def format_docs(docs: list[Document]) -> str:
+    """찾은 조각들의 본문을 한 문자열로."""
+    return "\n\n".join(d.page_content for d in docs)
+
+
+def ask(question: str) -> dict:
+    docs = retriever.invoke(question)
+    answer = answer_chain.invoke({"context": format_docs(docs), "question": question})
+    sources = [{key: d.metadata.get(key) for key in SOURCE_KEYS} for d in docs]
+    return {"answer": answer, "sources": sources}
+
+
+if __name__ == "__main__":
+    q = " ".join(sys.argv[1:]) or "지방은행이 시중은행으로 전환하려면 최저자본금이 얼마여야 하나요?"
+    print(ask(q))
