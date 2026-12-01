@@ -24,6 +24,7 @@ load_dotenv(ROOT / ".env")
 # ── v1 설정 ───────────────────────────────────────────
 MODEL = "gemini-3.8-flash"  # 팀 통일
 TEMPERATURE = 0
+MAX_RETRIES = 1  # 503(붐빔)일 때 다시 부르는 횟수. 무료 한도가 하루 20번이라 적게 둔다
 K = 1  # v1은 일부러 조각 1개만
 PROMPT = """다음 자료를 보고 질문에 답해.
 
@@ -36,7 +37,7 @@ SOURCE_KEYS = ("chunk_id", "source", "page")  # /chat 응답의 sources에 넣�
 # ── 부품 ──────────────────────────────────────────────
 retriever = load_store().as_retriever(search_kwargs={"k": K})
 prompt = ChatPromptTemplate.from_template(PROMPT)
-llm = ChatGoogleGenerativeAI(model=MODEL, temperature=TEMPERATURE)
+llm = ChatGoogleGenerativeAI(model=MODEL, temperature=TEMPERATURE, max_retries=MAX_RETRIES)
 answer_chain = prompt | llm | StrOutputParser()
 
 
