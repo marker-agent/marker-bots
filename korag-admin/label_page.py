@@ -67,6 +67,9 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 mark{border-radius:4px;padding:0 2px;color:inherit}
 mark.same{background:var(--ok-bg);box-shadow:inset 0 -2px 0 var(--ok)}
 mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
+.ph{display:inline-block;border-radius:99px;padding:0 8px;font-weight:600;font-size:12px;border:1px solid var(--line)}
+.ph.yes{color:var(--ok);border-color:var(--ok)}
+.ph.no{color:var(--sub)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin:4px 0 0}
 .empty{color:var(--sub);text-align:center;padding:40px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
@@ -85,7 +88,7 @@ mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
 </div></header>
 
 <div class="help">
-<div class="legend"><span><mark class="same">초록</mark> 양쪽에 같은 숫자·기관명이 있음</span><span><mark class="diff">노랑</mark> 한쪽에만 있음</span><span>색은 찾기 쉽게 하려는 것일 뿐, 맞다·틀리다가 아니에요</span></div>
+<div class="legend"><span><mark class="same">초록</mark> 양쪽에 같은 숫자·기관명이 있음</span><span><mark class="diff">노랑</mark> 한쪽에만 있음</span><span>색과 "정답 쪽을 봤어요" 표시는 찾기 쉽게 하려는 것일 뿐, 맞다·틀리다가 아니에요 (정답 쪽을 보고도 틀리게 답할 수 있어요)</span></div>
 <details>
 <summary>하는 법 · 판정 기준 (처음에 한 번 읽어 주세요)</summary>
 <p>질문, 정답(korag), 챗봇 답을 읽고 <b>정답 / 부분 / 오답</b>을 누르세요. 부분이나 오답이면 메모에 무엇이 틀렸는지 짧게 적어 주세요.
@@ -185,7 +188,7 @@ function render(){
       <div class="q">${esc(r.q)}</div>
       <div class="cols">
         <div class="box gold"><h3>정답 (korag)</h3><div class="txt">${md(r.gold, r.answer)}</div><div class="src">${esc(r.goldsrc)}</div></div>
-        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer, r.gold)}</div><div class="src">챗봇이 본 문서·쪽\n${esc(r.botsrc)}</div></div>
+        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer, r.gold)}</div><div class="src"><span class="ph ${r.pagehit ? "yes" : "no"}">${r.pagehit ? "✓ 정답 쪽을 봤어요" : "정답 쪽은 못 봤어요"}</span>\n챗봇이 본 문서·쪽\n${esc(r.botsrc)}</div></div>
       </div>
       <div class="pick">
         ${["정답","부분","오답"].map((v,i) => `<button data-v="${v}" class="${s.label===v?"on":""}" title="단축키 ${i+1}">${v}</button>`).join("")}
@@ -260,12 +263,25 @@ render();
 </html>
 """
 
+def page_hit(goldsrc: str, botsrc: str) -> bool:
+    """챗봇이 본 (파일, 쪽) 중에 정답 (파일, 쪽)이 있나. 칸 모양: '파일.pdf p3, 4' / '파일.pdf p7\\n파일.pdf p9'"""
+    name, pages = goldsrc.rsplit(" p", 1)
+    gold = {(name.strip(), p.strip()) for p in pages.split(",")}
+    seen = set()
+    for line in botsrc.splitlines():
+        if " p" in line:
+            n, p = line.rsplit(" p", 1)
+            seen.add((n.strip(), p.strip()))
+    return bool(gold & seen)
+
+
 for name in ("A", "B"):
     with open(OUT / f"라벨_{name}.csv", encoding="utf-8-sig", newline="") as fp:
         reader = csv.reader(fp)
         header = next(reader)
         rows = [
-            {"no": r[0], "common": r[1] == "공통", "q": r[2], "gold": r[3], "goldsrc": r[4], "answer": r[5], "botsrc": r[6]}
+            {"no": r[0], "common": r[1] == "공통", "q": r[2], "gold": r[3], "goldsrc": r[4], "answer": r[5], "botsrc": r[6],
+             "pagehit": page_hit(r[4], r[6])}
             for r in reader
         ]
     data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
