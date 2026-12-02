@@ -64,6 +64,10 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .pick button.on[data-v="부분"]{background:var(--part-bg);border-color:var(--part);color:var(--part)}
 .pick button.on[data-v="오답"]{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
 .pick textarea{flex:1;min-width:220px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical}
+mark{border-radius:4px;padding:0 2px;color:inherit}
+mark.same{background:var(--ok-bg);box-shadow:inset 0 -2px 0 var(--ok)}
+mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin:4px 0 0}
 .empty{color:var(--sub);text-align:center;padding:40px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -80,7 +84,9 @@ main{max-width:1100px;margin:0 auto;padding:16px}
   <button class="save" id="save">CSV로 저장</button>
 </div></header>
 
-<div class="help"><details>
+<div class="help">
+<div class="legend"><span><mark class="same">초록</mark> 양쪽에 같은 숫자·기관명이 있음</span><span><mark class="diff">노랑</mark> 한쪽에만 있음</span><span>색은 찾기 쉽게 하려는 것일 뿐, 맞다·틀리다가 아니에요</span></div>
+<details>
 <summary>하는 법 · 판정 기준 (처음에 한 번 읽어 주세요)</summary>
 <p>질문, 정답(korag), 챗봇 답을 읽고 <b>정답 / 부분 / 오답</b>을 누르세요. 부분이나 오답이면 메모에 무엇이 틀렸는지 짧게 적어 주세요.
 적은 내용은 이 브라우저에 자동 저장돼요. 다 하면 위의 <b>CSV로 저장</b>을 눌러 내려받은 파일을 보내 주세요.</p>
@@ -109,7 +115,56 @@ try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state
 function persist(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
 function esc(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function md(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+
+// 숫자·날짜·기관명 칠하기 (판정은 안 함: 양쪽에 같은 글자가 있으면 초록, 한쪽에만 있으면 노랑)
+const UNIT = "조원|억원|만원|천원|원|조|억|만|%|퍼센트|개소|개|명|곳|건|년도|년|월|일|시|분|층|점|배|위|차|호|쪽|회|세|km|㎡";
+const DATE = /(?:(\d{4})년\s?)?(\d{1,2})월\s?(\d{1,2})일|[’']?(\d{2}|\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?/g;
+const TIME = /\d{1,2}:\d{2}(?:\s?~\s?\d{1,2}:\d{2})?/g;
+const NUM = new RegExp("\\d+(?:[.,]\\d+)*(?:\\s?(?:" + UNIT + "))?", "g");
+const ORG = /㈜[가-힣A-Za-z]+|[가-힣]{2,}(?:공사|공단|재단|위원회|연구원|진흥원|평가원|은행|센터|협회|회|청|처|부)(?![가-힣])/g;
+const NOT_ORG = new Set(["일부","전부","내부","외부","본부","세부","대부","정부","부처","대처"]);
+function dateKey(m){ const y = m[1] || m[4] || ""; const mo = m[2] || m[5], d = m[3] || m[6]; return "d:" + (y ? +y % 100 : "") + "-" + +mo + "-" + +d; }
+function tokens(raw){
+  const out = [];
+  for (const m of raw.matchAll(DATE)) out.push({t:m[0], i:m.index, kind:"date", key:dateKey(m)});
+  for (const m of raw.matchAll(TIME)) out.push({t:m[0], i:m.index, kind:"time", key:m[0].replace(/\s/g,"")});
+  for (const m of raw.matchAll(NUM)) out.push({t:m[0], i:m.index, kind:"num"});
+  for (const m of raw.matchAll(ORG)) if (!NOT_ORG.has(m[0])) out.push({t:m[0], i:m.index, kind:"org"});
+  return out;
+}
+function numKey(t){ const s = t.replace(/\s/g,"").replace(/,/g,""); const v = (s.match(/^[\d.]+/)||[""])[0].replace(/\.$/,""); return {full:s, val:v, unit:s.slice(v.length)}; }
+function keysOf(raw){
+  const k = {raw, nums:[], keys:new Set()};
+  for (const x of tokens(raw)) {
+    if (x.kind === "num") k.nums.push(numKey(x.t));
+    if (x.key) { k.keys.add(x.key); if (x.kind === "date") k.keys.add(x.key.replace(/^d:\d*-/, "d:-")); }
+  }
+  return k;
+}
+function same(x, other){
+  if (x.kind === "org") return other.raw.includes(x.t);
+  if (x.kind === "date") return other.keys.has(x.key) || other.keys.has(x.key.replace(/^d:\d*-/, "d:-"));
+  if (x.kind === "time") return other.keys.has(x.key);
+  const a = numKey(x.t);
+  return other.nums.some(b => b.full === a.full || (b.val === a.val && (!a.unit || !b.unit)));
+}
+function md(raw, otherRaw){
+  let toks = [];
+  if (otherRaw !== undefined){
+    const other = keysOf(otherRaw);
+    toks = tokens(raw).sort((a,b) => a.i - b.i || b.t.length - a.t.length);
+    const kept = []; let end = -1;
+    for (const x of toks) if (x.i >= end && x.t.trim() && /[\d가-힣]/.test(x.t)) { kept.push({...x, hit: same(x, other)}); end = x.i + x.t.length; }
+    toks = kept;
+  }
+  let html = "", pos = 0;
+  for (const x of toks){
+    html += esc(raw.slice(pos, x.i)) + `<mark class="${x.hit ? "same" : "diff"}">${esc(x.t)}</mark>`;
+    pos = x.i + x.t.length;
+  }
+  html += esc(raw.slice(pos));
+  return html.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+}
 
 const list = document.getElementById("list");
 let focusIdx = 0;
@@ -129,8 +184,8 @@ function render(){
       <div class="head"><b>${r.no}</b>${r.common ? '<span class="tag">공통</span>' : ""}</div>
       <div class="q">${esc(r.q)}</div>
       <div class="cols">
-        <div class="box gold"><h3>정답 (korag)</h3><div class="txt">${md(r.gold)}</div><div class="src">${esc(r.goldsrc)}</div></div>
-        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer)}</div><div class="src">챗봇이 본 문서·쪽\n${esc(r.botsrc)}</div></div>
+        <div class="box gold"><h3>정답 (korag)</h3><div class="txt">${md(r.gold, r.answer)}</div><div class="src">${esc(r.goldsrc)}</div></div>
+        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer, r.gold)}</div><div class="src">챗봇이 본 문서·쪽\n${esc(r.botsrc)}</div></div>
       </div>
       <div class="pick">
         ${["정답","부분","오답"].map((v,i) => `<button data-v="${v}" class="${s.label===v?"on":""}" title="단축키 ${i+1}">${v}</button>`).join("")}
