@@ -27,7 +27,7 @@ K = 1
 
 store = load_store()
 retriever = store.as_retriever(search_kwargs={"k": K})
-llm = ChatGoogleGenerativeAI(model=MODEL, temperature=0)
+llm = ChatGoogleGenerativeAI(model=MODEL, temperature=0, max_retries=0)
 prompt = ChatPromptTemplate.from_template(
     "다음 자료를 보고 질문에 답하세요.\n\n자료:\n{context}\n\n질문: {question}"
 )

@@ -39,18 +39,20 @@ class QuotaExceeded(Exception):
 
 
 def ask_with_retry(question, waits=(15, 30, 60, 120)):
-    """503(UNAVAILABLE)은 점점 길게 기다렸다가 다시. 429(한도 초과)는 기다려도 소용없어서 바로 멈춘다."""
+    """503(서버 혼잡)·분당 한도(429)는 기다렸다가 다시. 하루 한도(429 PerDay)는 기다려도 소용없어서 바로 멈춘다."""
     tries = len(waits) + 1
     for attempt in range(1, tries + 1):
         try:
             return ask_detailed(question), attempt - 1
         except Exception as e:
             text = str(e)
-            if "RESOURCE_EXHAUSTED" in text or "429" in text:
+            if "PerDay" in text:                       # 하루 한도: 내일까지 안 풀림
                 raise QuotaExceeded(text[:200]) from e
             if attempt == tries:
                 raise
             wait = waits[attempt - 1]
+            if "429" in text:                          # 분당 한도: 1분은 기다려야 풀림
+                wait = max(wait, 60)
             print(f"    실패({text[:30]}…), {wait}초 뒤 다시 ({attempt}/{tries - 1})")
             time.sleep(wait)
 
@@ -66,9 +68,9 @@ def run(limit, pause):
     questions = load_questions()[:limit] if limit else load_questions()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     # 이어 하기: 같은 모델로 이미 답한 문항은 건너뛴다 (한도에 걸려 멈춘 뒤 다음 날 다시 돌릴 때)
-    rows = []
-    if CSV_PATH.exists():
-        rows = [r for r in csv.DictReader(open(CSV_PATH, encoding="utf-8-sig")) if r["모델"] == MODEL]
+    all_rows = list(csv.DictReader(open(CSV_PATH, encoding="utf-8-sig"))) if CSV_PATH.exists() else []
+    others = [r for r in all_rows if r["모델"] != MODEL]   # 다른 모델 결과는 그대로 둔다
+    rows = [r for r in all_rows if r["모델"] == MODEL]
     done = {r["질문"] for r in rows}
     if done:
         print(f"이어 하기: {len(done)}문항은 이미 있음 ({MODEL})")
@@ -94,7 +96,7 @@ def run(limit, pause):
             "모델": MODEL, "입력 토큰": r["input_tokens"], "출력 토큰": r["output_tokens"],
             "검색 초": r["retrieve_sec"], "생성 초": r["generate_sec"], "재시도": retries,
         })
-        save(rows)   # 한 문항마다 저장해서 중간에 멈춰도 결과가 남게
+        save(others + rows)   # 한 문항마다 저장. 다른 모델 결과도 같이
         print(f"[{i:>2}/{len(questions)}] {q['context_type']:<9} 쪽 {rows[-1]['쪽 맞음']}  "
               f"{r['generate_sec']:.1f}초  {r['answer'][:40]!r}")
         if i < len(questions):
@@ -104,7 +106,10 @@ def run(limit, pause):
 
 
 def summary():
-    rows = list(csv.DictReader(open(CSV_PATH, encoding="utf-8-sig")))
+    rows = [r for r in csv.DictReader(open(CSV_PATH, encoding="utf-8-sig")) if r["모델"] == MODEL]
+    if not rows:
+        print(f"{MODEL} 결과가 아직 없어요.")
+        return
     groups = {"전체": rows}
     for r in rows:
         groups.setdefault(r["유형"], []).append(r)
