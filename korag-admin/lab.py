@@ -53,7 +53,10 @@ def admin_pdfs() -> dict[str, Path]:
 
 def admin_questions(split: str = "validation") -> list[dict]:
     rows = [json.loads(line) for line in open(KORAG / "qa" / f"{split}.jsonl", encoding="utf-8")]
-    return [r for r in rows if r["category"] == CATEGORY and r.get("answer") and r.get("pages")]
+    out = [r for r in rows if r["category"] == CATEGORY and r.get("answer") and r.get("pages")]
+    for r in out:  # korag 원본 3개는 파일 이름 끝에 줄바꿈이 붙어 있어 PDF 이름과 안 맞음
+        r["source"] = r["source"].strip()
+    return out
 
 
 def split_questions(part: str) -> list[dict]:
