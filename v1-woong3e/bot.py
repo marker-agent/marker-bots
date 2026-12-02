@@ -7,15 +7,18 @@
 from __future__ import annotations
 
 import sys
+from collections import defaultdict
 from pathlib import Path
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "common"))  # 공통 폴더 불러오기
 
 from dotenv import load_dotenv  # noqa: E402
 from langchain_core.documents import Document  # noqa: E402
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage  # noqa: E402
 from langchain_core.output_parsers import StrOutputParser  # noqa: E402
-from langchain_core.prompts import ChatPromptTemplate  # noqa: E402
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder  # noqa: E402
 from langchain_google_genai import ChatGoogleGenerativeAI  # noqa: E402
 from rag_common import load_store  # noqa: E402
 
@@ -38,9 +41,18 @@ SOURCE_KEYS = ("chunk_id", "source", "page")  # /chat 응답의 sources에 넣�
 
 # ── 부품 ──────────────────────────────────────────────
 retriever = load_store().as_retriever(search_kwargs={"k": K})
-prompt = ChatPromptTemplate.from_template(PROMPT)
+# 이전 대화(history)를 지시문 앞에 끼운다. 기록이 없으면 지시문만 간다.
+prompt = ChatPromptTemplate.from_messages([
+    MessagesPlaceholder("history", optional=True),
+    ("human", PROMPT),
+])
 llm = ChatGoogleGenerativeAI(model=MODEL, temperature=TEMPERATURE, max_retries=MAX_RETRIES)
 answer_chain = prompt | llm | StrOutputParser()
+
+# ── 대화 기록 (수업 06처럼 세션별로 프로그램 메모리에 보관, 서버를 끄면 사라짐) ──
+# 기록에는 질문과 답만 넣는다. 찾은 자료 본문은 넣지 않는다 (매번 새로 찾으니까).
+_histories: dict[str, list[BaseMessage]] = defaultdict(list)
+_lock = Lock()  # 같은 세션에 요청이 동시에 와도 기록이 섞이지 않게
 
 
 def format_docs(docs: list[Document]) -> str:
@@ -48,9 +60,15 @@ def format_docs(docs: list[Document]) -> str:
     return "\n\n".join(d.page_content for d in docs)
 
 
-def ask(question: str) -> dict:
-    docs = retriever.invoke(question)
-    answer = answer_chain.invoke({"context": format_docs(docs), "question": question})
+def ask(question: str, session_id: str | None = None) -> dict:
+    """session_id가 있으면 같은 세션의 이전 대화를 이어서 답한다. 없으면 매번 새 대화."""
+    docs = retriever.invoke(question)  # v1: 검색은 지금 질문만으로
+    with _lock:
+        history = list(_histories[session_id]) if session_id else []
+    answer = answer_chain.invoke({"context": format_docs(docs), "question": question, "history": history})
+    if session_id:
+        with _lock:
+            _histories[session_id] += [HumanMessage(question), AIMessage(answer)]
     sources = [{key: d.metadata.get(key) for key in SOURCE_KEYS} for d in docs]
     return {"answer": answer, "sources": sources}
 

@@ -15,6 +15,7 @@ app = FastAPI(title="v1-woong3e")
 
 class ChatRequest(BaseModel):
     message: str
+    session_id: str | None = None  # 같은 값으로 보내면 이전 대화를 이어서 답함 (MARKER 되묻기용)
 
 
 class Source(BaseModel):
@@ -31,6 +32,6 @@ class ChatResponse(BaseModel):
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest) -> dict:
     try:
-        return ask(req.message)
+        return ask(req.message, req.session_id)
     except ModelError as e:  # Gemini 쪽 문제(503 붐빔, 429 하루 한도 등): 봇 고장(500)과 구분되게 503으로
         raise HTTPException(status_code=503, detail=f"Gemini 호출 실패, 잠시 뒤 다시 시도하세요: {e}") from e
