@@ -1,0 +1,221 @@
+"""라벨 시트(CSV)를 브라우저에서 보기 편한 웹페이지(HTML 한 파일)로 만든다.
+
+- 라벨_A.csv → 라벨_A.html, 라벨_B.csv → 라벨_B.html (label_sheet.py를 먼저 실행)
+- 받는 사람은 HTML을 더블클릭해서 열고, 버튼으로 정답/부분/오답을 고르고 메모를 적는다.
+- 적은 내용은 그 브라우저에 자동 저장된다 (창을 닫았다 열어도 남음, 같은 PC · 같은 브라우저일 때).
+- 다 하면 "CSV로 저장"을 누르면 라벨_A_결과.csv가 내려받아진다 → 그 파일을 보내면 끝.
+- 인터넷 없이 열린다 (외부 라이브러리 안 씀).
+
+실행: python label_page.py
+"""
+
+import csv
+import json
+
+import lab
+
+OUT = lab.RESULTS / "labels"
+
+PAGE = r"""<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라벨 붙이기 __NAME__</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d232b;--sub:#5d6875;--line:#e2e6eb;--accent:#2f6fde;
+--ok:#1f9d55;--ok-bg:#e6f6ec;--part:#c27c0e;--part-bg:#fdf3e1;--bad:#d64545;--bad-bg:#fdeaea;--gold-bg:#f1f6ff;--bot-bg:#fafafa}
+@media (prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1d2126;--ink:#e6e9ed;--sub:#9aa4b0;--line:#2e343b;--accent:#6b9cff;
+--ok:#4cc47f;--ok-bg:#183424;--part:#e3a740;--part-bg:#3a2d14;--bad:#f07171;--bad-bg:#3d1d1d;--gold-bg:#1b2536;--bot-bg:#202429}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px}
+.top{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:18px;margin:0 8px 0 0}
+.bar{flex:1;min-width:160px;height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.count{font-variant-numeric:tabular-nums;color:var(--sub);min-width:90px}
+select,button{font:inherit}
+.save{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
+.filter{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 8px}
+.help{max-width:1100px;margin:14px auto 0;padding:0 16px;color:var(--sub);font-size:14px}
+.help details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.help summary{cursor:pointer;color:var(--ink);font-weight:600}
+.help table{border-collapse:collapse;margin:8px 0}
+.help td{border-top:1px solid var(--line);padding:4px 10px 4px 0;vertical-align:top}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;scroll-margin-top:90px}
+.card.focus{outline:2px solid var(--accent)}
+.card.done{border-left:5px solid var(--sub)}
+.card[data-l="정답"]{border-left-color:var(--ok)}.card[data-l="부분"]{border-left-color:var(--part)}.card[data-l="오답"]{border-left-color:var(--bad)}
+.head{display:flex;gap:8px;align-items:center;margin-bottom:6px;color:var(--sub);font-size:13px}
+.tag{border:1px solid var(--line);border-radius:99px;padding:0 8px}
+.q{font-size:17px;font-weight:600;margin:2px 0 12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.box{border-radius:10px;padding:10px 12px;border:1px solid var(--line)}
+.box.gold{background:var(--gold-bg)}.box.bot{background:var(--bot-bg)}
+.box h3{margin:0 0 4px;font-size:13px;color:var(--sub);font-weight:600}
+.txt{white-space:pre-wrap;word-break:break-word}
+.src{margin-top:8px;font-size:12px;color:var(--sub);white-space:pre-wrap;word-break:break-all}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:flex-start}
+.pick button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:600}
+.pick button.on[data-v="정답"]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.pick button.on[data-v="부분"]{background:var(--part-bg);border-color:var(--part);color:var(--part)}
+.pick button.on[data-v="오답"]{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.pick textarea{flex:1;min-width:220px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical}
+.empty{color:var(--sub);text-align:center;padding:40px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <h1>라벨 붙이기 __NAME__</h1>
+  <div class="bar"><i id="bar"></i></div>
+  <span class="count" id="count"></span>
+  <select class="filter" id="filter">
+    <option value="all">전체</option><option value="todo">안 한 것만</option><option value="common">공통만</option>
+  </select>
+  <button class="save" id="save">CSV로 저장</button>
+</div></header>
+
+<div class="help"><details>
+<summary>하는 법 · 판정 기준 (처음에 한 번 읽어 주세요)</summary>
+<p>질문, 정답(korag), 챗봇 답을 읽고 <b>정답 / 부분 / 오답</b>을 누르세요. 부분이나 오답이면 메모에 무엇이 틀렸는지 짧게 적어 주세요.
+적은 내용은 이 브라우저에 자동 저장돼요. 다 하면 위의 <b>CSV로 저장</b>을 눌러 내려받은 파일을 보내 주세요.</p>
+<table>
+<tr><td><b>정답</b></td><td>정답의 핵심 내용이 다 맞음. 표현이 달라도 됨</td></tr>
+<tr><td><b>부분</b></td><td>맞은 것도 있지만 핵심이 하나 이상 빠짐</td></tr>
+<tr><td><b>오답</b></td><td>핵심이 틀렸거나 정답과 다른 말을 함. 숫자·날짜·기관명이 틀리면 오답. "자료에 없어요"도 오답</td></tr>
+</table>
+<p>정답에 없는 말을 덧붙였어도 틀린 내용이 아니면 괜찮아요. 애매하면 <b>부분</b> + 메모에 "애매: 이유".
+"공통" 표시 문항은 다른 사람도 똑같이 받았어요. 상의하지 말고 각자 판정해 주세요.
+"챗봇이 본 문서·쪽"은 참고만 하고, 판정은 답 내용으로 해요.</p>
+<p>단축키: 문항을 클릭한 뒤 <b>1</b> 정답 · <b>2</b> 부분 · <b>3</b> 오답 · <b>J/K</b> 다음/이전 문항</p>
+</details></div>
+
+<main id="list"></main>
+<div class="toast" id="toast"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const NAME = "__NAME__";
+const HEADER = __HEADER__;
+const rows = JSON.parse(document.getElementById("data").textContent);
+const KEY = "marker-label-" + NAME;
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state = {}; }
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+function esc(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function md(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+
+const list = document.getElementById("list");
+let focusIdx = 0;
+
+function render(){
+  const f = document.getElementById("filter").value;
+  list.innerHTML = "";
+  const shown = rows.filter(r => f === "all" || (f === "todo" && !(state[r.no]||{}).label) || (f === "common" && r.common));
+  if (!shown.length) list.innerHTML = '<div class="empty">보여줄 문항이 없어요.</div>';
+  for (const r of shown){
+    const s = state[r.no] || {};
+    const el = document.createElement("section");
+    el.className = "card" + (s.label ? " done" : "");
+    if (s.label) el.dataset.l = s.label;
+    el.id = r.no; el.tabIndex = 0;
+    el.innerHTML = `
+      <div class="head"><b>${r.no}</b>${r.common ? '<span class="tag">공통</span>' : ""}</div>
+      <div class="q">${esc(r.q)}</div>
+      <div class="cols">
+        <div class="box gold"><h3>정답 (korag)</h3><div class="txt">${md(r.gold)}</div><div class="src">${esc(r.goldsrc)}</div></div>
+        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer)}</div><div class="src">챗봇이 본 문서·쪽\n${esc(r.botsrc)}</div></div>
+      </div>
+      <div class="pick">
+        ${["정답","부분","오답"].map((v,i) => `<button data-v="${v}" class="${s.label===v?"on":""}" title="단축키 ${i+1}">${v}</button>`).join("")}
+        <textarea placeholder="메모 (부분·오답이면 무엇이 틀렸나)">${esc(s.memo||"")}</textarea>
+      </div>`;
+    el.querySelectorAll(".pick button").forEach(b => b.onclick = () => setLabel(r.no, b.dataset.v));
+    el.querySelector("textarea").oninput = e => { (state[r.no] ||= {}).memo = e.target.value; persist(); };
+    el.addEventListener("focusin", () => markFocus(r.no));
+    el.addEventListener("click", () => markFocus(r.no));
+    list.appendChild(el);
+  }
+  progress();
+}
+
+function setLabel(no, v){
+  const s = (state[no] ||= {});
+  s.label = s.label === v ? "" : v;
+  persist();
+  const el = document.getElementById(no);
+  el.classList.toggle("done", !!s.label);
+  if (s.label) el.dataset.l = s.label; else delete el.dataset.l;
+  el.querySelectorAll(".pick button").forEach(b => b.classList.toggle("on", b.dataset.v === s.label));
+  progress();
+}
+
+function markFocus(no){
+  document.querySelectorAll(".card.focus").forEach(c => c.classList.remove("focus"));
+  const el = document.getElementById(no); if (el) el.classList.add("focus");
+  focusIdx = [...list.children].indexOf(el);
+}
+
+function progress(){
+  const done = rows.filter(r => (state[r.no]||{}).label).length;
+  document.getElementById("count").textContent = `${done} / ${rows.length} 완료`;
+  document.getElementById("bar").style.width = (done / rows.length * 100) + "%";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+  const cards = [...list.querySelectorAll(".card")];
+  const cur = cards[focusIdx];
+  if (["1","2","3"].includes(e.key) && cur){ setLabel(cur.id, ["정답","부분","오답"][+e.key-1]); }
+  if ((e.key === "j" || e.key === "k") && cards.length){
+    focusIdx = Math.max(0, Math.min(cards.length-1, focusIdx + (e.key === "j" ? 1 : -1)));
+    cards[focusIdx].scrollIntoView({behavior:"smooth", block:"start"});
+    markFocus(cards[focusIdx].id);
+  }
+});
+
+document.getElementById("filter").onchange = render;
+
+function csvCell(v){ v = String(v ?? ""); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
+document.getElementById("save").onclick = () => {
+  const todo = rows.filter(r => !(state[r.no]||{}).label).length;
+  if (todo && !confirm(`아직 ${todo}개를 안 했어요. 그래도 지금까지 한 것을 저장할까요?`)) return;
+  const lines = [HEADER.map(csvCell).join(",")];
+  for (const r of rows){
+    const s = state[r.no] || {};
+    lines.push([r.no, r.common ? "공통" : "", r.q, r.gold, r.goldsrc, r.answer, r.botsrc, s.label||"", s.memo||""].map(csvCell).join(","));
+  }
+  const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `라벨_${NAME}_결과.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  const t = document.getElementById("toast"); t.textContent = `라벨_${NAME}_결과.csv 저장했어요. 이 파일을 보내 주세요.`;
+  t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 3000);
+};
+
+render();
+</script>
+</body>
+</html>
+"""
+
+for name in ("A", "B"):
+    with open(OUT / f"라벨_{name}.csv", encoding="utf-8-sig", newline="") as fp:
+        reader = csv.reader(fp)
+        header = next(reader)
+        rows = [
+            {"no": r[0], "common": r[1] == "공통", "q": r[2], "gold": r[3], "goldsrc": r[4], "answer": r[5], "botsrc": r[6]}
+            for r in reader
+        ]
+    data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
+    html = (PAGE.replace("__NAME__", name).replace("__HEADER__", json.dumps(header, ensure_ascii=False))
+            .replace("__DATA__", data))
+    (OUT / f"라벨_{name}.html").write_text(html, encoding="utf-8")
+    print(f"라벨_{name}.html  ({len(rows)}문항)")
+print(f"저장: {OUT}")

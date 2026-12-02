@@ -54,6 +54,7 @@ POST /chat  {"message": "질문"}
 | `collect.py` | 튜닝용 질문에 v1 · v2 답변을 **한 번만** 받아 `data/korag-results/answers-tune.jsonl`에 저장 |
 | `evaluate.py` | 검색만 단계별 hit@1 · hit@5 (LLM 안 부름) |
 | `label_sheet.py` | 저장한 답변으로 사람 라벨 시트(CSV) 만들기. 2명이 나눠 붙이고 공통 16줄로 일치율 확인, 버전은 숨김. 결과 `data/korag-results/labels/` |
+| `label_page.py` | 라벨 시트를 웹페이지(`라벨_A.html`, `라벨_B.html`)로. 버튼으로 고르고 자동 저장, "CSV로 저장"하면 `라벨_A_결과.csv`가 내려받아짐. 인터넷 없이 열림 |
 
 참고: 첫 수집(12/2)에서 응답 시간 중앙값은 v1 1.0초, v2 49.8초 (CPU에서 리랭커가 후보 20개를 다시 읽느라 느림. 수집 중 다른 작업과 CPU를 나눠 씀).
 
