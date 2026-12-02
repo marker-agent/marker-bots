@@ -22,7 +22,9 @@ from rag_common import load_store  # noqa: E402
 load_dotenv(ROOT / ".env")
 
 # ── v1 설정 ───────────────────────────────────────────
-MODEL = "gemini-3.8-flash"  # 팀 통일
+EVAL_MODEL = "gemini-3.8-flash"  # 공통 30개 평가할 때만 (팀 통일, 하루 한도 작음)
+DEV_MODEL = "gemini-3.5-flash-lite"  # 개발·디버깅용 (하루 한도 따로)
+MODEL = DEV_MODEL  # 평가 때 EVAL_MODEL로 바꾸기
 TEMPERATURE = 0
 MAX_RETRIES = 1  # 503(붐빔)일 때 다시 부르는 횟수. 무료 한도가 하루 20번이라 적게 둔다
 K = 1  # v1은 일부러 조각 1개만

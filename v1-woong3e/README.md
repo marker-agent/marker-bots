@@ -6,7 +6,7 @@ LangChain 체인(`prompt | llm | StrOutputParser()`)에 FastAPI `POST /chat`을 
 | 설정 | 값 |
 | --- | --- |
 | 검색 `k` | 1 |
-| 모델 | `gemini-3.8-flash`, temperature 0 |
+| 모델 | 개발 `gemini-3.5-flash-lite` / 평가 `gemini-3.8-flash`, temperature 0 |
 | 프롬프트 | "다음 자료를 보고 질문에 답해" (추가 규칙 없음) |
 
 설정은 `bot.py` 맨 위 변수에 있어요.
