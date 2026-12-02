@@ -53,6 +53,9 @@ POST /chat  {"message": "질문"}
 | `split.py` | 질문을 튜닝 82 / 시험 28로 나눔. 같은 (파일, 쪽)이 겹치는 질문은 같은 쪽. 결과는 id만 `splits.json`에 |
 | `collect.py` | 튜닝용 질문에 v1 · v2 답변을 **한 번만** 받아 `data/korag-results/answers-tune.jsonl`에 저장 |
 | `evaluate.py` | 검색만 단계별 hit@1 · hit@5 (LLM 안 부름) |
+| `label_sheet.py` | 저장한 답변으로 사람 라벨 시트(CSV) 만들기. 2명이 나눠 붙이고 공통 16줄로 일치율 확인, 버전은 숨김. 결과 `data/korag-results/labels/` |
+
+참고: 첫 수집(12/2)에서 응답 시간 중앙값은 v1 1.0초, v2 49.8초 (CPU에서 리랭커가 후보 20개를 다시 읽느라 느림. 수집 중 다른 작업과 CPU를 나눠 씀).
 
 ## 지킬 것
 

@@ -93,7 +93,8 @@ def llm():
     if _llm is None:
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        _llm = ChatGoogleGenerativeAI(model=LLM_MODEL, temperature=0)
+        # timeout: 네트워크가 끊겼을 때 한없이 기다리지 않게 (실제로 멈춘 적 있음)
+        _llm = ChatGoogleGenerativeAI(model=LLM_MODEL, temperature=0, timeout=60, max_retries=2)
     return _llm
 
 
