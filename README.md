@@ -26,7 +26,7 @@ hf auth login
 hf download marker-agent/marker-rag-finance --repo-type dataset --local-dir data/allganize/finance
 ```
 
-받으면 `data/allganize/finance/`에 `documents_finance.csv`(문서 10개), `questions_finance.jsonl`(질문 60개), `pdfs/`(PDF 10개)가 생겨요. `data/`는 git에 안 올라가요.
+받으면 `data/allganize/finance/`에 `documents_finance.csv`(문서 10개), `questions_finance.jsonl`(공통 평가 질문 30개), `pdfs/`(PDF 10개)가 생겨요. `data/`는 git에 안 올라가요.
 
 ## 2. Chroma 만들기 (한 번만)
 
@@ -62,16 +62,22 @@ retriever = load_store().as_retriever(search_kwargs={"k": 1})   # v1은 k=1
 
 ## 알려진 문제
 
-- **f03 (`★2019 제1회 증시콘서트 자료집`) 글자가 절반쯤 깨져요.** 조각 68개 중 36개. PDF 안의 글꼴에 글자 대응표가 없어서 PyPDFLoader도 PyMuPDF도 못 읽어요. 이 문서를 정답으로 하는 질문 8개는 v1에서 거의 틀릴 거예요. 고치려면 OCR이 필요해서 v2 이후 과제로 남겨 둬요.
-- 그림(image) 질문은 글자가 없어서 검색이 거의 못 찾아요 (hit@5 5%).
+- **f03 (`★2019 제1회 증시콘서트 자료집`) 글자가 절반쯤 깨져요.** 조각 68개 중 36개. PDF 안의 글꼴에 글자 대응표가 없어서 PyPDFLoader도 PyMuPDF도 못 읽어요. 이 문서를 정답으로 하는 질문(공통 30개 중 4개)은 v1에서 거의 틀릴 거예요. 고치려면 OCR이 필요해서 v2 이후 과제로 남겨 둬요.
+- 그림(image) 질문은 글자가 없어서 검색이 못 찾아요 (공통 30개 기준 hit@5 0%).
 
-## 기준 점수 (v1 설정, 2026-12-01)
+## 공통 평가셋 (12/2)
+
+- 금융 질문 60개를 유형·문서가 반반이 되게 나눴어요 (seed 20261202).
+- **공통 30개**(허깅페이스 `questions_finance.jsonl`): 모두 같은 질문으로 봇을 돌려 비교·튜닝하는 데 써요.
+- **시험 30개**: v2·v3까지 다 만든 뒤 한 번만 채점하는 봉인 시험용이라 공유하지 않아요. 예전에 받은 60개 파일이 있으면 지우고 다시 받아 주세요.
+
+## 기준 점수 (v1 설정, 공통 30개)
 
 `python common/ingest.py` 결과: 조각 368개
 
 | 질문 종류 | hit@1 | hit@3 | hit@5 |
 | --- | --- | --- | --- |
-| 전체 (60) | 37% | 48% | 52% |
-| paragraph | 53% | 63% | 70% |
-| table | 50% | 90% | 90% |
-| image | 5% | 5% | 5% |
+| 전체 (30) | 37% | 47% | 50% |
+| paragraph (15) | 53% | 60% | 67% |
+| table (5) | 60% | 100% | 100% |
+| image (10) | 0% | 0% | 0% |

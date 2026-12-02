@@ -3,7 +3,7 @@
 실행 (레포 맨 위에서):
     hf download marker-agent/marker-rag-finance --repo-type dataset --local-dir data/allganize/finance
     python common/ingest.py              # Chroma 만들기 (이미 있으면 다시 만듦)
-    python common/ingest.py --check      # 질문 60개로 "정답 쪽을 찾았나" 재기
+    python common/ingest.py --check      # 공통 평가 질문 30개로 "정답 쪽을 찾았나" 재기
 
 하는 일 (수업 05 · 07과 같은 순서):
     1. documents_finance.csv에서 문서 목록(doc_no, file_name)을 읽는다
@@ -103,7 +103,7 @@ def build(embedding: str, data_dir: Path) -> None:
 
 
 def check(embedding: str, data_dir: Path, ks: tuple[int, ...] = (1, 3, 5)) -> None:
-    """질문 60개로 검색이 정답 쪽을 찾는지 잰다 (수업 07 03_Advanced_RAG 4번과 같은 생각).
+    """공통 평가 질문(30개)으로 검색이 정답 쪽을 찾는지 잰다 (수업 07 03_Advanced_RAG 4번과 같은 생각).
 
     hit@k: 위에서 k개 안에 정답 파일의 정답 쪽 조각이 하나라도 있으면 맞음.
     v1은 k=1로 검색하니 hit@1이 v1 검색의 기준 점수다.
