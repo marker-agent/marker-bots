@@ -22,6 +22,9 @@ parser.add_argument("--part", default="tune", choices=["tune", "test"])
 args = parser.parse_args()
 
 qs = lab.split_questions(args.part)
+missing = lab.check_sources()
+if missing:  # 정답 파일 이름이 저장한 PDF와 다르면 hit가 늘 0으로 나옴
+    print(f"경고: 저장한 PDF에 없는 정답 파일 {len(missing)}개: {missing[:3]}", flush=True)
 print(f"{args.part} 질문 {len(qs)}개", flush=True)
 
 

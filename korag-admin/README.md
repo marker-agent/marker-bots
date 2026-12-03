@@ -2,7 +2,7 @@
 
 MARKER m0가 **수치를 뽑아 보는 테스트용** 챗봇이에요. 최종 대상은 아니에요.
 
-- 문서: HF `LDCC/korag`의 행정(administration) PDF 108개 (법률은 안 받음)
+- 문서: HF `LDCC/korag`의 행정(administration) PDF 108개 (법률이 든 원본은 받은 뒤 바로 지움)
 - 질문: 행정 validation 110개 → **튜닝용 82 / 시험용 28** (`splits.json`)
 - 확인할 것: 챗봇이 근거를 얼마나 잘 찾나, MARKER가 답을 얼마나 정확히 채점하나
 
@@ -35,9 +35,11 @@ python ingest.py                      # .chroma/korag-admin/ (20분 남짓)
 윈도 cmd, `korag-admin` 폴더에서:
 
 ```bat
-set BOT_VERSION=v1 && uvicorn app:app --port 8011
-set BOT_VERSION=v2 && uvicorn app:app --port 8012
+set "BOT_VERSION=v1" && uvicorn app:app --port 8011
+set "BOT_VERSION=v2" && uvicorn app:app --port 8012
 ```
+
+맥 · 리눅스: `BOT_VERSION=v1 uvicorn app:app --port 8011`
 
 ```
 POST /chat  {"message": "질문"}

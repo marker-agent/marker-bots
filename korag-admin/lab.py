@@ -43,6 +43,19 @@ LLM_MODEL = "gemini-3.5-flash-lite"                 # 개발용 (하루 한도 �
 STAGES = ["v1", "v2-k5", "v2-hybrid", "v2-rerank"]
 
 
+def safe(name: str) -> str:
+    """윈도에서 못 쓰는 글자를 _로 바꾸고 앞뒤 공백 · 점을 지운다 (fetch_korag.py가 PDF를 저장할 때 쓰는 규칙)."""
+    name = Path(str(name).replace("\\", "/")).name
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
+    return name or "unnamed"
+
+
+def pdf_name(name: str) -> str:
+    """저장되는 PDF 파일 이름. 질문의 source도 이 규칙으로 바꿔야 조각의 source와 맞는다."""
+    name = safe(name)
+    return name if name.lower().endswith(".pdf") else name + ".pdf"
+
+
 def admin_pdfs() -> dict[str, Path]:
     """행정 PDF 이름 → 경로 (train과 validation에 같은 파일이 있으면 하나만)."""
     out: dict[str, Path] = {}
@@ -54,9 +67,15 @@ def admin_pdfs() -> dict[str, Path]:
 def admin_questions(split: str = "validation") -> list[dict]:
     rows = [json.loads(line) for line in open(KORAG / "qa" / f"{split}.jsonl", encoding="utf-8")]
     out = [r for r in rows if r["category"] == CATEGORY and r.get("answer") and r.get("pages")]
-    for r in out:  # korag 원본 3개는 파일 이름 끝에 줄바꿈이 붙어 있어 PDF 이름과 안 맞음
-        r["source"] = r["source"].strip()
+    for r in out:  # 저장한 PDF 이름과 같은 규칙으로 (korag 원본 3개는 끝에 줄바꿈이 붙어 있음)
+        r["source"] = pdf_name(r["source"])
     return out
+
+
+def check_sources(split: str = "validation") -> list[str]:
+    """정답 파일 이름이 저장한 PDF에 다 있는지. 없는 이름 목록을 돌려준다 (비어 있어야 정상)."""
+    names = set(admin_pdfs())
+    return sorted({q["source"] for q in admin_questions(split)} - names)
 
 
 def split_questions(part: str) -> list[dict]:
@@ -97,7 +116,7 @@ def llm():
         from langchain_google_genai import ChatGoogleGenerativeAI
 
         # timeout: 네트워크가 끊겼을 때 한없이 기다리지 않게 (실제로 멈춘 적 있음)
-        _llm = ChatGoogleGenerativeAI(model=LLM_MODEL, temperature=0, timeout=60, max_retries=2)
+        _llm = ChatGoogleGenerativeAI(model=LLM_MODEL, temperature=0, timeout=60, max_retries=1)
     return _llm
 
 
@@ -185,12 +204,17 @@ def retrieve(question: str, stage: str = "v2-rerank"):
 PROMPT = "다음 자료를 보고 질문에 답하세요.\n\n자료:\n{context}\n\n질문: {question}"
 
 
-def ask(question: str, version: str = "v2") -> dict:
+def stage_of(version: str) -> str:
+    return {"v1": "v1", "v2": "v2-rerank"}.get(version, version)
+
+
+def ask(question: str, version: str = "v2", docs=None) -> dict:
+    """docs를 주면 검색을 건너뛴다 (collect.py가 재시도할 때 리랭커를 다시 돌리지 않으려고)."""
     from langchain_core.output_parsers import StrOutputParser
     from langchain_core.prompts import ChatPromptTemplate
 
-    stage = {"v1": "v1", "v2": "v2-rerank"}.get(version, version)
-    docs = retrieve(question, stage)
+    if docs is None:
+        docs = retrieve(question, stage_of(version))
     chain = ChatPromptTemplate.from_template(PROMPT) | llm() | StrOutputParser()
     answer = chain.invoke({"context": "\n\n".join(d.page_content for d in docs), "question": question})
     sources = [{"source": d.metadata["source"], "page": d.metadata["page"], "chunk_id": d.metadata["chunk_id"]} for d in docs]

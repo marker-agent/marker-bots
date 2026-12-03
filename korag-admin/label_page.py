@@ -10,6 +10,7 @@
 """
 
 import csv
+import hashlib
 import json
 
 import lab
@@ -67,6 +68,9 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 mark{border-radius:4px;padding:0 2px;color:inherit}
 mark.same{background:var(--ok-bg);box-shadow:inset 0 -2px 0 var(--ok)}
 mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
+.toggle{display:flex;align-items:center;gap:4px;color:var(--sub);font-size:14px;cursor:pointer}
+body.plain mark{background:none;box-shadow:none;padding:0}
+body.plain .ph, body.plain .legend{display:none}
 .ph{display:inline-block;border-radius:99px;padding:0 8px;font-weight:600;font-size:12px;border:1px solid var(--line)}
 .ph.yes{color:var(--ok);border-color:var(--ok)}
 .ph.no{color:var(--sub)}
@@ -84,6 +88,7 @@ mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
   <select class="filter" id="filter">
     <option value="all">전체</option><option value="todo">안 한 것만</option><option value="common">공통만</option>
   </select>
+  <label class="toggle"><input type="checkbox" id="assist" checked> 도움 표시</label>
   <button class="save" id="save">CSV로 저장</button>
 </div></header>
 
@@ -100,7 +105,8 @@ mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
 </table>
 <p>정답에 없는 말을 덧붙였어도 틀린 내용이 아니면 괜찮아요. 애매하면 <b>부분</b> + 메모에 "애매: 이유".
 "공통" 표시 문항은 다른 사람도 똑같이 받았어요. 상의하지 말고 각자 판정해 주세요.
-"챗봇이 본 문서·쪽"은 참고만 하고, 판정은 답 내용으로 해요.</p>
+"챗봇 검색 1등 문서·쪽"은 참고만 하고, 판정은 답 내용으로 해요.
+색칠과 쪽 표시가 판정에 영향을 줄 것 같으면 위의 <b>도움 표시</b>를 끄고 붙여도 돼요.</p>
 <p>단축키: 문항을 클릭한 뒤 <b>1</b> 정답 · <b>2</b> 부분 · <b>3</b> 오답 · <b>J/K</b> 다음/이전 문항</p>
 </details></div>
 
@@ -112,7 +118,8 @@ mark.diff{background:var(--part-bg);box-shadow:inset 0 -2px 0 var(--part)}
 const NAME = "__NAME__";
 const HEADER = __HEADER__;
 const rows = JSON.parse(document.getElementById("data").textContent);
-const KEY = "marker-label-" + NAME;
+// 저장은 번호(L001)가 아니라 문항 내용으로 만든 uid로: 시트를 다시 만들어 번호가 바뀌어도 다른 문항에 안 붙음
+const KEY = "marker-label-v2-" + NAME;
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state = {}; }
 function persist(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
@@ -170,15 +177,16 @@ function md(raw, otherRaw){
 }
 
 const list = document.getElementById("list");
-let focusIdx = 0;
+let focusIdx = -1;  // 아직 아무 문항도 안 고름 → 1/2/3 단축키 무시
 
 function render(){
   const f = document.getElementById("filter").value;
   list.innerHTML = "";
-  const shown = rows.filter(r => f === "all" || (f === "todo" && !(state[r.no]||{}).label) || (f === "common" && r.common));
+  focusIdx = -1;
+  const shown = rows.filter(r => f === "all" || (f === "todo" && !(state[r.uid]||{}).label) || (f === "common" && r.common));
   if (!shown.length) list.innerHTML = '<div class="empty">보여줄 문항이 없어요.</div>';
   for (const r of shown){
-    const s = state[r.no] || {};
+    const s = state[r.uid] || {};
     const el = document.createElement("section");
     el.className = "card" + (s.label ? " done" : "");
     if (s.label) el.dataset.l = s.label;
@@ -188,14 +196,14 @@ function render(){
       <div class="q">${esc(r.q)}</div>
       <div class="cols">
         <div class="box gold"><h3>정답 (korag)</h3><div class="txt">${md(r.gold, r.answer)}</div><div class="src">${esc(r.goldsrc)}</div></div>
-        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer, r.gold)}</div><div class="src"><span class="ph ${r.pagehit ? "yes" : "no"}">${r.pagehit ? "✓ 정답 쪽을 봤어요" : "정답 쪽은 못 봤어요"}</span>\n챗봇이 본 문서·쪽\n${esc(r.botsrc)}</div></div>
+        <div class="box bot"><h3>챗봇 답</h3><div class="txt">${md(r.answer, r.gold)}</div><div class="src"><span class="ph ${r.pagehit ? "yes" : "no"}">${r.pagehit ? "✓ 검색 1등이 정답 쪽" : "검색 1등은 정답 쪽 아님"}</span>\n챗봇 검색 1등 문서·쪽\n${esc(r.botsrc)}</div></div>
       </div>
       <div class="pick">
         ${["정답","부분","오답"].map((v,i) => `<button data-v="${v}" class="${s.label===v?"on":""}" title="단축키 ${i+1}">${v}</button>`).join("")}
         <textarea placeholder="메모 (부분·오답이면 무엇이 틀렸나)">${esc(s.memo||"")}</textarea>
       </div>`;
-    el.querySelectorAll(".pick button").forEach(b => b.onclick = () => setLabel(r.no, b.dataset.v));
-    el.querySelector("textarea").oninput = e => { (state[r.no] ||= {}).memo = e.target.value; persist(); };
+    el.querySelectorAll(".pick button").forEach(b => b.onclick = () => setLabel(r, b.dataset.v));
+    el.querySelector("textarea").oninput = e => { (state[r.uid] ||= {}).memo = e.target.value; persist(); };
     el.addEventListener("focusin", () => markFocus(r.no));
     el.addEventListener("click", () => markFocus(r.no));
     list.appendChild(el);
@@ -203,11 +211,11 @@ function render(){
   progress();
 }
 
-function setLabel(no, v){
-  const s = (state[no] ||= {});
+function setLabel(r, v){
+  const s = (state[r.uid] ||= {});
   s.label = s.label === v ? "" : v;
   persist();
-  const el = document.getElementById(no);
+  const el = document.getElementById(r.no);
   el.classList.toggle("done", !!s.label);
   if (s.label) el.dataset.l = s.label; else delete el.dataset.l;
   el.querySelectorAll(".pick button").forEach(b => b.classList.toggle("on", b.dataset.v === s.label));
@@ -221,7 +229,7 @@ function markFocus(no){
 }
 
 function progress(){
-  const done = rows.filter(r => (state[r.no]||{}).label).length;
+  const done = rows.filter(r => (state[r.uid]||{}).label).length;
   document.getElementById("count").textContent = `${done} / ${rows.length} 완료`;
   document.getElementById("bar").style.width = (done / rows.length * 100) + "%";
 }
@@ -229,8 +237,8 @@ function progress(){
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
   const cards = [...list.querySelectorAll(".card")];
-  const cur = cards[focusIdx];
-  if (["1","2","3"].includes(e.key) && cur){ setLabel(cur.id, ["정답","부분","오답"][+e.key-1]); }
+  const cur = focusIdx >= 0 ? cards[focusIdx] : null;
+  if (["1","2","3"].includes(e.key) && cur){ setLabel(rows.find(r => r.no === cur.id), ["정답","부분","오답"][+e.key-1]); }
   if ((e.key === "j" || e.key === "k") && cards.length){
     focusIdx = Math.max(0, Math.min(cards.length-1, focusIdx + (e.key === "j" ? 1 : -1)));
     cards[focusIdx].scrollIntoView({behavior:"smooth", block:"start"});
@@ -240,13 +248,20 @@ document.addEventListener("keydown", e => {
 
 document.getElementById("filter").onchange = render;
 
+// 도움 표시(색칠 · 쪽 표시) 켜고 끄기. 고른 값은 이 브라우저에 기억
+const assist = document.getElementById("assist");
+try { assist.checked = localStorage.getItem(KEY + "-assist") !== "off"; } catch (e) {}
+function applyAssist(){ document.body.classList.toggle("plain", !assist.checked); try { localStorage.setItem(KEY + "-assist", assist.checked ? "on" : "off"); } catch (e) {} }
+assist.onchange = applyAssist;
+applyAssist();
+
 function csvCell(v){ v = String(v ?? ""); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
 document.getElementById("save").onclick = () => {
-  const todo = rows.filter(r => !(state[r.no]||{}).label).length;
+  const todo = rows.filter(r => !(state[r.uid]||{}).label).length;
   if (todo && !confirm(`아직 ${todo}개를 안 했어요. 그래도 지금까지 한 것을 저장할까요?`)) return;
   const lines = [HEADER.map(csvCell).join(",")];
   for (const r of rows){
-    const s = state[r.no] || {};
+    const s = state[r.uid] || {};
     lines.push([r.no, r.common ? "공통" : "", r.q, r.gold, r.goldsrc, r.answer, r.botsrc, s.label||"", s.memo||""].map(csvCell).join(","));
   }
   const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
@@ -264,7 +279,7 @@ render();
 """
 
 def page_hit(goldsrc: str, botsrc: str) -> bool:
-    """챗봇이 본 (파일, 쪽) 중에 정답 (파일, 쪽)이 있나. 칸 모양: '파일.pdf p3, 4' / '파일.pdf p7\\n파일.pdf p9'"""
+    """챗봇 검색 1등 (파일, 쪽)이 정답 (파일, 쪽) 중 하나인가. 칸 모양: '파일.pdf p3, 4' / '파일.pdf p7\\n파일.pdf p9'"""
     name, pages = goldsrc.rsplit(" p", 1)
     gold = {(name.strip(), p.strip()) for p in pages.split(",")}
     seen = set()
@@ -281,7 +296,9 @@ for name in ("A", "B"):
         header = next(reader)
         rows = [
             {"no": r[0], "common": r[1] == "공통", "q": r[2], "gold": r[3], "goldsrc": r[4], "answer": r[5], "botsrc": r[6],
-             "pagehit": page_hit(r[4], r[6])}
+             "pagehit": page_hit(r[4], r[6]),
+             # 브라우저 저장 키: 번호가 아니라 내용으로 (시트를 다시 만들어도 같은 문항에만 붙음)
+             "uid": hashlib.sha1("\x1f".join(r[2:7]).encode("utf-8")).hexdigest()[:16]}
             for r in reader
         ]
     data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")

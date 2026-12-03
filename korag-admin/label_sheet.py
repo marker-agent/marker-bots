@@ -36,15 +36,12 @@ sheets = {"A": common + rest[:half], "B": common + rest[half:]}
 
 
 def sources_text(r):
-    seen = []
-    for s in r.get("sources", []):
-        t = f"{s['source']} p{s['page']}"
-        if t not in seen:
-            seen.append(t)
-    return "\n".join(seen)
+    """검색 1등 조각의 문서 · 쪽만. v1은 1개, v2는 5개라 다 보여 주면 줄 수로 버전이 드러남."""
+    s = (r.get("sources") or [{}])[0]
+    return f"{s['source']} p{s['page']}" if s else ""
 
 
-HEADER = ["번호", "공통", "질문", "정답(korag)", "정답 문서·쪽", "챗봇 답", "챗봇이 본 문서·쪽",
+HEADER = ["번호", "공통", "질문", "정답(korag)", "정답 문서·쪽", "챗봇 답", "챗봇 검색 1등 문서·쪽",
           "라벨(정답/부분/오답)", "메모(부분·오답이면 무엇이 틀렸나)"]
 out = lab.RESULTS / "labels"
 out.mkdir(parents=True, exist_ok=True)

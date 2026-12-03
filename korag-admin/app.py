@@ -1,8 +1,9 @@
 """korag 행정 챗봇 /chat API (팀 v1과 같은 모양).
 
 켜기 (korag-admin 폴더에서, 윈도 cmd 기준):
-    set BOT_VERSION=v1 && uvicorn app:app --port 8011     # v1
-    set BOT_VERSION=v2 && uvicorn app:app --port 8012     # v2 (기본값)
+    set "BOT_VERSION=v1" && uvicorn app:app --port 8011     # v1
+    set "BOT_VERSION=v2" && uvicorn app:app --port 8012     # v2 (기본값)
+  맥 · 리눅스: BOT_VERSION=v1 uvicorn app:app --port 8011
 
 요청: POST /chat  {"message": "질문"}
 응답: {"answer": "...", "sources": [{"source": "파일 이름.pdf", "page": 7, "chunk_id": "..."}], "version": "v2"}
@@ -16,7 +17,7 @@ from pydantic import BaseModel
 
 import lab
 
-VERSION = os.getenv("BOT_VERSION", "v2")
+VERSION = os.getenv("BOT_VERSION", "v2").strip()  # cmd의 set은 && 앞 공백까지 값에 넣음
 if VERSION not in ("v1", "v2"):
     raise SystemExit("BOT_VERSION은 v1 또는 v2")
 
