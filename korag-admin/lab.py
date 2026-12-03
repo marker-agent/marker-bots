@@ -217,7 +217,8 @@ def ask(question: str, version: str = "v2", docs=None) -> dict:
         docs = retrieve(question, stage_of(version))
     chain = ChatPromptTemplate.from_template(PROMPT) | llm() | StrOutputParser()
     answer = chain.invoke({"context": "\n\n".join(d.page_content for d in docs), "question": question})
-    sources = [{"source": d.metadata["source"], "page": d.metadata["page"], "chunk_id": d.metadata["chunk_id"]} for d in docs]
+    # text: 시험용 봇이라 조각 내용도 같이 줌 (MARKER가 "봇이 본 조각에 정답이 있었나"를 바로 확인하게)
+    sources = [{"source": d.metadata["source"], "page": d.metadata["page"], "chunk_id": d.metadata["chunk_id"], "text": d.page_content} for d in docs]
     return {"answer": answer, "sources": sources}
 
 

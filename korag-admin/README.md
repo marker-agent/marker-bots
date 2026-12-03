@@ -43,7 +43,7 @@ set "BOT_VERSION=v2" && uvicorn app:app --port 8012
 
 ```
 POST /chat  {"message": "질문"}
-→ {"answer": "...", "sources": [{"source": "파일.pdf", "page": 7, "chunk_id": "..."}], "version": "v2"}
+→ {"answer": "...", "sources": [{"source": "파일.pdf", "page": 7, "chunk_id": "...", "text": "조각 내용"}], "version": "v2"}
 ```
 
 `sources`는 LLM에 실제로 넘긴 조각 목록이라 검색 적중률 계산에 쓸 수 있어요. 같은 쪽의 다른 조각이면 같은 쪽이 두 번 나올 수 있어요. 세션은 아직 없어요 (되묻기 할 때 `session_id` 추가 예정).

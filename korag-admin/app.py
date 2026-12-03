@@ -6,7 +6,7 @@
   맥 · 리눅스: BOT_VERSION=v1 uvicorn app:app --port 8011
 
 요청: POST /chat  {"message": "질문"}
-응답: {"answer": "...", "sources": [{"source": "파일 이름.pdf", "page": 7, "chunk_id": "..."}], "version": "v2"}
+응답: {"answer": "...", "sources": [{"source": "파일 이름.pdf", "page": 7, "chunk_id": "...", "text": "조각 내용"}], "version": "v2"}
       page는 1부터 센다 (korag 정답의 pages와 같은 기준)
 """
 
