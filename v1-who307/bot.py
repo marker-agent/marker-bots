@@ -38,6 +38,7 @@ PROMPT = """자료:
 
 질문: {question}"""
 SOURCE_KEYS = ("chunk_id", "source", "page")
+MAX_TURNS = 6                         # 세션마다 최근 6턴(질문·답 12개)만 기억 → 입력 토큰이 계속 늘지 않게
 
 # ── 부품 ──────────────────────────────────────────────
 retriever = load_store().as_retriever(search_kwargs={"k": K})
@@ -72,7 +73,9 @@ def ask(question: str, session_id: str | None = None, with_usage: bool = False) 
     answer = parser.invoke(msg)
     if session_id:
         with _lock:
-            _histories[session_id] += [HumanMessage(question), AIMessage(answer)]
+            h = _histories[session_id]
+            h += [HumanMessage(question), AIMessage(answer)]
+            del h[: -2 * MAX_TURNS]   # 오래된 턴부터 버림
 
     out = {"answer": answer, "sources": [{k: d.metadata.get(k) for k in SOURCE_KEYS} for d in docs]}
     if with_usage:

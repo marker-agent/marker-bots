@@ -48,20 +48,37 @@ def main() -> None:
         retriever = bot.retriever.vectorstore.as_retriever(search_kwargs={"k": max(KS)})   # 같은 Chroma 재사용
 
     rows = []
-    for i, q in enumerate(qs):
-        row = {"qid": q["qid"], "type": q["context_type"], "rank": hit_rank(retriever.invoke(q["question"]), q)}
-        if not args.no_llm and (args.limit is None or i < args.limit):
-            r = bot.ask(q["question"], with_usage=True)
+    try:
+        for i, q in enumerate(qs):
+            row = {"qid": q["qid"], "type": q["context_type"], "rank": hit_rank(retriever.invoke(q["question"]), q)}
+            rows.append(row)
+            if args.no_llm or (args.limit is not None and i >= args.limit):
+                continue
+            try:
+                r = bot.ask(q["question"], with_usage=True)
+            except Exception as e:   # 429 하루 한도 · 503 붐빔 등: 그 줄에 적고 다음 문항으로
+                row["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+                print(f"{q['qid']} 오류: {row['error']}")
+                continue
             u = r["usage"] or {}
             row |= {"answer": r["answer"], "sources": r["sources"], "sec": r["sec"],
                     "in_tok": u.get("input_tokens"), "out_tok": u.get("output_tokens")}
             print(f"{q['qid']} {r['sec']:.1f}s in {row['in_tok']} out {row['out_tok']}")
-        rows.append(row)
+    finally:   # Ctrl+C나 예상 못 한 오류로 멈춰도 받은 데까지는 저장
+        if rows:
+            save(rows, len(qs))
 
+
+def save(rows: list[dict], total: int) -> None:
     def hits(rs):
         return {f"hit@{k}": round(sum(r["rank"] is not None and r["rank"] <= k for r in rs) / len(rs), 3) for k in KS}
 
     summary = {"all": {"n": len(rows)} | hits(rows)}
+    if len(rows) < total:
+        summary["stopped_early"] = f"{len(rows)}/{total}문항에서 멈춤"
+    errors = [r["qid"] for r in rows if "error" in r]
+    if errors:
+        summary["llm_errors"] = errors
     for t in sorted({r["type"] for r in rows}):
         rs = [r for r in rows if r["type"] == t]
         summary[t] = {"n": len(rs)} | hits(rs)
@@ -78,10 +95,13 @@ def main() -> None:
     print("\n| 종류 | n | " + " | ".join(f"hit@{k}" for k in KS) + " |")
     print("| --- | --- | " + " | ".join("---" for _ in KS) + " |")
     for name, s in summary.items():
-        if name != "llm":
+        if isinstance(s, dict) and "n" in s and name != "llm":
             print(f"| {name} | {s['n']} | " + " | ".join(f"{s[f'hit@{k}']:.0%}" for k in KS) + " |")
     if "llm" in summary:
         print("\nGemini:", summary["llm"])
+    for key in ("stopped_early", "llm_errors"):
+        if key in summary:
+            print(f"{key}: {summary[key]}")
 
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"check-{datetime.now():%Y%m%d-%H%M}.json"
