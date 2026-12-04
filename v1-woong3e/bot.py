@@ -70,7 +70,7 @@ def ask(question: str, session_id: str | None = None) -> dict:
         with _lock:
             _histories[session_id] += [HumanMessage(question), AIMessage(answer)]
     sources = [{key: d.metadata.get(key) for key in SOURCE_KEYS} for d in docs]
-    return {"answer": answer, "sources": sources}
+    return {"answer": answer, "sources": sources, "llm": MODEL}
 
 
 if __name__ == "__main__":

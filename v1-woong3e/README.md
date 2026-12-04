@@ -31,8 +31,11 @@ curl -X POST http://localhost:8001/chat \
 
 ```json
 { "answer": "...",
-  "sources": [ { "chunk_id": "f07-p7-c1", "source": "240130(보도자료) 지방은행의 ....pdf", "page": 7 } ] }
+  "sources": [ { "chunk_id": "f07-p7-c1", "source": "240130(보도자료) 지방은행의 ....pdf", "page": 7 } ],
+  "llm": "gemini-3.5-flash-lite" }
 ```
+
+- `llm`: 봇이 쓴 LLM 모델 이름 (`bot.py`의 `MODEL` 값). MARKER가 이 값으로 run.llm을 채워요.
 
 ### 대화 이어 하기 (`session_id`)
 

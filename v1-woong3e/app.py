@@ -27,6 +27,7 @@ class Source(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     sources: list[Source]
+    llm: str | None = None  # 봇이 쓴 LLM 모델 이름 (MARKER가 run.llm에 기록)
 
 
 @app.post("/chat", response_model=ChatResponse)
