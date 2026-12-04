@@ -5,10 +5,9 @@
 """
 
 from fastapi import FastAPI, HTTPException
-from langchain_core.exceptions import ModelError
 from pydantic import BaseModel
 
-from bot import ask
+from bot import RETRYABLE_ERRORS, ask
 
 app = FastAPI(title="v1-NateYu710")
 
@@ -32,5 +31,5 @@ class ChatResponse(BaseModel):
 def chat(req: ChatRequest) -> dict:
     try:
         return ask(req.message)
-    except ModelError as e:  # Gemini 쪽 문제(503 붐빔, 429 하루 한도 등): 봇 고장(500)과 구분되게 503으로
+    except RETRYABLE_ERRORS as e:  # 한도 · 붐빔 등 기다리면 풀릴 수 있는 것만 503. 키 오류 · 모델 이름 오타는 500
         raise HTTPException(status_code=503, detail=f"Gemini 호출 실패, 잠시 뒤 다시 시도하세요: {e}") from e

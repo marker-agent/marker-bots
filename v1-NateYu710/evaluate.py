@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from bot import K, MODEL, run  # noqa: E402
+from bot import K, MODEL, RETRYABLE_ERRORS, run  # noqa: E402
 from rag_common import DATA_DIR, load_store  # noqa: E402
 
 QUESTIONS = DATA_DIR / "questions_finance.jsonl"
@@ -52,7 +52,9 @@ def summarize(rows: list[dict]) -> None:
     print(f"\n결과 {len(rows)}개 ({OUT})")
     for name, rs in groups.items():
         n = len(rs)
-        cells = [f"hit@{k} {sum(1 for r in rs if r['rank'] and r['rank'] <= k) / n:.0%}" for k in (1, 3, 5)]
+        # hit@1은 봇이 실제로 쓴 조각(hit1)으로 센다. hit@3·5는 검색만 따로 돌린 진단용(rank).
+        cells = [f"hit@1 {sum(r['hit1'] for r in rs) / n:.0%}"]
+        cells += [f"(진단) hit@{k} {sum(1 for r in rs if r['rank'] and r['rank'] <= k) / n:.0%}" for k in (3, 5)]
         print(f"  {name:<10} " + "  ".join(cells) + f"  (질문 {n}개)")
     print("\n답 판정(⭕/🔺/❌)과 충실성은 결과 파일의 answer · target_answer · context를 보고 직접 채점하세요.")
 
@@ -81,8 +83,8 @@ def main() -> None:
             target = (q["target_file_name"], int(q["target_page_no"]))
             try:
                 answer, docs = run(q["question"])
-            except Exception as e:  # 한도·붐빔이면 여기서 멈추고 다음에 이어서
-                print(f"  {q['qid']} 실패, 여기서 멈춤: {type(e).__name__}: {str(e)[:120]}")
+            except RETRYABLE_ERRORS as e:  # 한도·붐빔이면 여기서 멈추고 다음에 이어서. 그 밖의 오류(코드 버그 등)는 그대로 터지게
+                print(f"  {q['qid']} 실패, 여기서 멈춤 (다음에 이어서): {type(e).__name__}: {str(e)[:120]}")
                 break
             top = docs[0].metadata if docs else {}
             row = {

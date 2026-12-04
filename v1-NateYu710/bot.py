@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -16,6 +17,12 @@ sys.path.insert(0, str(ROOT / "common"))  # 공통 폴더 불러오기
 
 from dotenv import load_dotenv  # noqa: E402
 from langchain_core.documents import Document  # noqa: E402
+from langchain_core.exceptions import (  # noqa: E402
+    ModelAPIError,
+    ModelConnectionError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
 from langchain_core.output_parsers import StrOutputParser  # noqa: E402
 from langchain_core.prompts import ChatPromptTemplate  # noqa: E402
 from langchain_google_genai import ChatGoogleGenerativeAI  # noqa: E402
@@ -26,7 +33,7 @@ load_dotenv(ROOT / ".env")
 # ── v1 설정 ───────────────────────────────────────────
 EVAL_MODEL = "gemini-3.8-flash"  # 공통 30개 평가할 때만 (팀 통일, 하루 한도 작음)
 DEV_MODEL = "gemini-3.5-flash-lite"  # 개발·디버깅용 (하루 한도 따로)
-MODEL = DEV_MODEL  # 평가 때 EVAL_MODEL로 바꾸기
+MODEL = os.getenv("BOT_MODEL", DEV_MODEL)  # 평가 때: BOT_MODEL=gemini-3.8-flash (코드는 그대로)
 TEMPERATURE = 0
 MAX_RETRIES = 1  # 503(붐빔)일 때 다시 부르는 횟수. 무료 한도가 작아서 적게 둔다
 K = 1  # v1은 일부러 조각 1개만
@@ -44,6 +51,10 @@ HUMAN = """[자료]
 [질문]
 {question}"""
 SOURCE_KEYS = ("chunk_id", "source", "page")  # /chat 응답의 sources에 넣을 꼬리표
+
+# 기다렸다 다시 하면 될 수도 있는 Gemini 오류: 429 한도 · 5xx 붐빔 · 시간 초과 · 연결 끊김.
+# 400 잘못된 요청 · 401 키 오류 · 403 권한 · 404 모델 이름 오타는 다시 해도 안 되니 여기 넣지 않는다.
+RETRYABLE_ERRORS = (ModelRateLimitError, ModelAPIError, ModelTimeoutError, ModelConnectionError)
 
 # ── 부품 ──────────────────────────────────────────────
 retriever = load_store().as_retriever(search_kwargs={"k": K})
