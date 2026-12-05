@@ -23,6 +23,7 @@
 - **커밋 메시지와 PR 본문에 AI 도구 서명을 넣지 않아요.** (`Co-Authored-By: Claude …`, `🤖 Generated with …` 금지)
 - API 키는 `.env`에만 넣어요. 새 키는 `.env.example`에 이름만 추가해요.
 - PDF · Chroma · 질문 데이터는 커밋하지 않아요 (`data/`, `.chroma/`는 git 제외).
+- PR마다 GitHub Actions(`test`)가 `tests/`를 돌려요 (`pytest -q`, 키 · Chroma 없이 문법 · 봇마다 `POST /chat` · 키 유출만 봄). **통과해야 `dev` · `main`에 합칠 수 있어요.**
 
 ## 버전 규칙 (12/4)
 
