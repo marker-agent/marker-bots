@@ -6,7 +6,7 @@ LangChain 체인(`prompt | llm | StrOutputParser()`)에 FastAPI `POST /chat`을 
 | 설정 | 값 |
 | --- | --- |
 | 검색 `k` | 1 |
-| 모델 | 개발 `gemini-3.5-flash-lite` / 평가 `gemini-3.8-flash`, temperature 0 |
+| 모델 | `gemini-3.5-flash-lite`, temperature 0. 비교 실험은 `gemini-3.5-flash-lite`로 고정 (`gemini-3.8-flash`는 하루 20번 한도라 비교에 안 씀) |
 | 프롬프트 | "다음 자료를 보고 질문에 답해" (추가 규칙 없음) |
 
 설정은 `bot.py` 맨 위 변수에 있어요.
@@ -31,8 +31,11 @@ curl -X POST http://localhost:8001/chat \
 
 ```json
 { "answer": "...",
-  "sources": [ { "chunk_id": "f07-p7-c1", "source": "240130(보도자료) 지방은행의 ....pdf", "page": 7 } ] }
+  "sources": [ { "chunk_id": "f07-p7-c1", "source": "240130(보도자료) 지방은행의 ....pdf", "page": 7 } ],
+  "llm": "gemini-3.5-flash-lite" }
 ```
+
+- `llm`: 봇이 쓴 LLM 모델 이름 (`bot.py`의 `MODEL` 값). MARKER가 이 값으로 run.llm을 채워요.
 
 ### 대화 이어 하기 (`session_id`)
 
