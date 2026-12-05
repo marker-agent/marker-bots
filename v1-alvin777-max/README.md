@@ -35,11 +35,11 @@ curl -X POST http://localhost:8001/chat -H "Content-Type: application/json" -d "
 | 언제 | 모델 | 바꾸는 법 |
 | --- | --- | --- |
 | 개발 · 디버깅 (기본) | `gemini-3.5-flash-lite` | 그대로 |
-| 공통 30개 평가 | `gemini-3.8-flash` | `BOT_MODEL=gemini-3.8-flash` 환경변수 |
+| 공통 30개 비교 실험 | `gemini-3.5-flash-lite` (고정) | 그대로. `gemini-3.8-flash`는 하루 20번 한도라 비교에 안 씀 |
 
 ## 확인용 스크립트
 
-공식 평가는 03(채점·평가)에서 해요. `check.py`는 내 봇이 제대로 도는지 보는 용도예요.
+공식 평가는 조영동이 해요. `check.py`는 내 봇이 제대로 도는지 보는 용도예요.
 
 ```bash
 python check.py --limit 3        # 3문항만 (한도 아끼기)
