@@ -6,8 +6,9 @@
   맥 · 리눅스: BOT_VERSION=v1 uvicorn app:app --port 8011
 
 요청: POST /chat  {"message": "질문"}
-응답: {"answer": "...", "sources": [{"source": "파일 이름.pdf", "page": 7, "chunk_id": "...", "text": "조각 내용"}], "version": "v2"}
+응답: {"answer": "...", "sources": [{"source": "파일 이름.pdf", "page": 7, "chunk_id": "...", "text": "조각 내용"}], "version": "v2", "llm": "gemini-3.5-flash-lite"}
       page는 1부터 센다 (korag 정답의 pages와 같은 기준)
+      llm은 답을 만든 LLM 모델 이름 (MARKER가 run.llm에 기록)
 """
 
 import os
@@ -30,7 +31,7 @@ class ChatRequest(BaseModel):
 
 @app.post("/chat")
 def chat(req: ChatRequest):
-    return {**lab.ask(req.message, VERSION), "version": VERSION}
+    return {**lab.ask(req.message, VERSION), "version": VERSION, "llm": lab.LLM_MODEL}
 
 
 @app.get("/health")
