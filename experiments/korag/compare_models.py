@@ -14,6 +14,7 @@ Frony 1차 선별(experiments/frony)에서 남은 후보를 실제 봇과 같은
 실행 (레포 맨 위에서):
     python experiments/korag/compare_models.py
     python experiments/korag/compare_models.py --models ko-sroberta e5-small --rerankers none
+    python experiments/korag/compare_models.py --models kure-v1 --rerank-bases kure-v1 --rerank-on dense   # BM25 없이 리랭커
 결과: data/korag-compare/results/<시각>-<part>.json, 임베딩 · 리랭커 점수는 data/korag-compare/cache/에 저장해
       다시 돌리면 건너뛴다. 캐시 이름에 조각 · 질문 내용의 해시가 들어가서 데이터가 바뀌면 새로 만든다.
 """
@@ -180,7 +181,9 @@ def main() -> None:
     ap.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
     ap.add_argument("--rerankers", nargs="+", default=list(RERANKERS), help="none 이면 건너뜀")
     ap.add_argument("--rerank-bases", nargs="+", default=["ko-sroberta", "kure-v1"],
-                    help="리랭커가 다시 매길 hybrid 후보를 만드는 임베딩")
+                    help="리랭커가 다시 매길 후보를 만드는 임베딩")
+    ap.add_argument("--rerank-on", nargs="+", default=["hybrid", "dense"], choices=["hybrid", "dense"],
+                    help="리랭커 후보: hybrid(벡터+BM25 → RRF 20) · dense(벡터만 20)")
     ap.add_argument("--max-len", type=int, default=512, help="임베딩 최대 토큰 (bge-m3 · KURE 기본 8192는 CPU에서 너무 느림)")
     ap.add_argument("--batch", type=int, default=16)
     args = ap.parse_args()
@@ -211,6 +214,7 @@ def main() -> None:
     show("BM25만", res["bm25"])
 
     hybrid_by: dict[str, list[list[int]]] = {}
+    dense_by: dict[str, list[list[int]]] = {}
     for name in args.models:
         _, qp, pp = MODELS[name]
         t0 = time.time()
@@ -220,6 +224,7 @@ def main() -> None:
         dense = np.argsort(-(Q @ P.T), axis=1)[:, :TOP].tolist()
         hybrid = [rrf(d, b)[:TOP] for d, b in zip(dense, bm_top)]
         hybrid_by[name] = hybrid
+        dense_by[name] = dense
         dr = [first_hit(o, chunks, q) for o, q in zip(dense, qs)]
         hr = [first_hit(o, chunks, q) for o, q in zip(hybrid, qs)]
         res["dense"][name] = metrics(dr) | {"sec": round(time.time() - t0)}
@@ -231,20 +236,21 @@ def main() -> None:
         show(f"{name} + BM25 (hybrid)", res["hybrid"][name])
 
     rerankers = [r for r in args.rerankers if r != "none"]
-    for base in [b for b in args.rerank_bases if b in hybrid_by] if rerankers else []:
-        cands = hybrid_by[base]
-        for rname in rerankers:
-            t0 = time.time()
-            print(f"[{base} hybrid 20 → {rname}] 리랭크 중…", flush=True)
-            pairs = [(q["id"], chunks[c]["id"], queries[i], texts[c]) for i, q in enumerate(qs) for c in cands[i]]
-            sc = rerank_scores(rname, pairs, args.batch)
-            order = [sorted(cands[i], key=lambda c: -sc[f"{q['id']}|{chunks[c]['id']}"]) for i, q in enumerate(qs)]
-            rr = [first_hit(o, chunks, q) for o, q in zip(order, qs)]
-            key = f"{base}→{rname}"
-            res["rerank"][key] = metrics(rr) | {"sec": round(time.time() - t0)}
-            for q, a in zip(qs, rr):
-                res["per_question"][q["id"]][f"rerank:{key}"] = a
-            show(key, res["rerank"][key])
+    jobs = [(base, kind, rname) for base in args.rerank_bases if base in hybrid_by
+            for kind in args.rerank_on for rname in rerankers]
+    for base, kind, rname in jobs:
+        cands = hybrid_by[base] if kind == "hybrid" else dense_by[base]
+        t0 = time.time()
+        print(f"[{base} {kind} 20 → {rname}] 리랭크 중…", flush=True)
+        pairs = [(q["id"], chunks[c]["id"], queries[i], texts[c]) for i, q in enumerate(qs) for c in cands[i]]
+        sc = rerank_scores(rname, pairs, args.batch)
+        order = [sorted(cands[i], key=lambda c: -sc[f"{q['id']}|{chunks[c]['id']}"]) for i, q in enumerate(qs)]
+        rr = [first_hit(o, chunks, q) for o, q in zip(order, qs)]
+        key = f"{base}→{rname}" if kind == "hybrid" else f"{base}(BM25 없이)→{rname}"
+        res["rerank"][key] = metrics(rr) | {"sec": round(time.time() - t0)}
+        for q, a in zip(qs, rr):
+            res["per_question"][q["id"]][f"rerank:{key}"] = a
+        show(key, res["rerank"][key])
 
     OUT.joinpath("results").mkdir(parents=True, exist_ok=True)
     path = OUT / "results" / f"{datetime.now():%Y%m%d-%H%M}-{args.part}.json"
