@@ -7,7 +7,7 @@ LangChain 체인(`prompt | llm | StrOutputParser()`)에 FastAPI `POST /chat`을 
 | 설정 | 값 |
 | --- | --- |
 | 검색 `k` | 1 |
-| 모델 | 개발 `gemini-3.5-flash-lite`(기본) / 평가 `gemini-3.8-flash`, temperature 0. 환경변수 `BOT_MODEL`로 골라요 |
+| 모델 | `gemini-3.5-flash-lite`(기본), temperature 0. 비교 실험은 `gemini-3.5-flash-lite`로 고정 (`gemini-3.8-flash`는 하루 20번 한도라 비교에 안 씀). 환경변수 `BOT_MODEL`로 바꿀 수 있어요 |
 | 프롬프트 | **거절 금지.** system: 모든 질문에 반드시 답함 · "자료에 없다/답할 수 없다" 금지 · 자료가 부족하면 아는 지식으로 단정적으로 · 1~2문장 존댓말 / human: `[자료]` + `[질문]` |
 | 자료에 답이 없을 때 | 거절하지 않고 항상 답하게 함 (지어낸 답이 드러나게) |
 
@@ -49,7 +49,6 @@ curl -X POST http://localhost:8001/chat \
 
 ```bash
 python v1-NateYu710/evaluate.py --limit 10                    # 개발 모델로. 하루 한도 때문에 나눠서, 다시 실행하면 남은 것부터 이어 함
-BOT_MODEL=gemini-3.8-flash python v1-NateYu710/evaluate.py    # 평가 모델로 (PowerShell: $env:BOT_MODEL="gemini-3.8-flash"; python ...)
 python v1-NateYu710/evaluate.py --summary                     # 봇은 안 부르고 저장된 결과로 점수만
 ```
 

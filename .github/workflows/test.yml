@@ -1,0 +1,23 @@
+name: test
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # 봇 라이브러리(LangChain · torch 등)는 무거워서 깔지 않아요. 테스트는 파이썬 기본 기능만 써요.
+      - run: pip install pytest
+      - run: pytest -q
