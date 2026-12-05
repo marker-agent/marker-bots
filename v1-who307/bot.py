@@ -77,7 +77,7 @@ def ask(question: str, session_id: str | None = None, with_usage: bool = False) 
             h += [HumanMessage(question), AIMessage(answer)]
             del h[: -2 * MAX_TURNS]   # 오래된 턴부터 버림
 
-    out = {"answer": answer, "sources": [{k: d.metadata.get(k) for k in SOURCE_KEYS} for d in docs]}
+    out = {"answer": answer, "sources": [{k: d.metadata.get(k) for k in SOURCE_KEYS} for d in docs], "llm": MODEL}
     if with_usage:
         out["sec"] = round(time.perf_counter() - t0, 2)
         out["usage"] = getattr(msg, "usage_metadata", None)

@@ -32,8 +32,11 @@ curl -X POST http://localhost:8001/chat \
 
 ```json
 { "answer": "...",
-  "sources": [ { "chunk_id": "f07-p7-c1", "source": "240130(보도자료) 지방은행의 ....pdf", "page": 7 } ] }
+  "sources": [ { "chunk_id": "f07-p7-c1", "source": "240130(보도자료) 지방은행의 ....pdf", "page": 7 } ],
+  "llm": "gemini-3.5-flash-lite" }
 ```
+
+`llm`은 봇이 쓴 LLM 모델 이름(`bot.py`의 `MODEL` 값)이에요. MARKER가 이 값으로 `run.llm`을 채워요 (marker `docs/data-format.md`).
 
 `session_id`를 같이 보내면 같은 값끼리 이전 대화를 이어서 답해요. 서버 메모리에만 있어서 서버를 끄면 사라지고, 입력 토큰이 계속 늘지 않게 세션마다 최근 6턴(`MAX_TURNS`)만 기억해요.
 검색은 v1이라 **지금 질문만으로** 해요.
