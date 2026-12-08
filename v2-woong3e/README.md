@@ -48,3 +48,25 @@ python v2-woong3e/eval_retrieval.py
 
 - 유형별: paragraph hit@1 53% → 60%, table 60% → 80%, image 0% → 0% (그림 문항은 글자가 없어 그대로)
 - hit@1이 바뀐 문항: fin-025 (TCFD '전략' 핵심요소, 표), fin-037 (시장왜곡 산업정책, 문단). 둘 다 v2만 맞음, v1만 맞은 문항은 없음
+
+## 답변 비교 (금융 공통 30, marker m0 규칙 채점)
+
+```bash
+python v2-woong3e/collect_answers.py --bot v2-woong3e --out data/answers/v2-woong3e-run1.jsonl   # run2도 같이
+python v2-woong3e/collect_answers.py --bot v1-gemma   --out data/answers/v1-gemma-run1.jsonl     # v1 검색 + Gemma
+python v2-woong3e/compare_answers.py --marker <marker 레포>/agent \
+  "v1(Gemma)=data/answers/v1-gemma-run1.jsonl,data/answers/v1-gemma-run2.jsonl" \
+  "v2(Gemma)=data/answers/v2-woong3e-run1.jsonl,data/answers/v2-woong3e-run2.jsonl"
+```
+
+`v1-gemma`는 v1 검색(벡터 위 1개) · 같은 프롬프트에 LLM만 Gemma로 바꾼 측정용 실행이에요. v1(Gemini)는 LLM이 달라 참고로만 봐요.
+
+| 봇 | 답변 LLM | 흔들림 (답 글자 / m0 등급) | 거절률 | 숫자 · 조항 점수 (24문항) | m0 점수 (정답 · 부분 · 오답) |
+| --- | --- | --- | --- | --- | --- |
+| v1 (참고) | Gemini `gemini-3.5-flash-lite` | 29/30 · 2/30 | 30% (9) | 0.396 | 0.367 (7 · 8 · 15) |
+| v1 (Gemma) | `gemma4:e2b` | 26/30 · 3/30 | 27% (8) | 0.417 | 0.417 (8 · 9 · 13) |
+| v2 (Gemma) | `gemma4:e2b` | 28/30 · 2/30 | 23% (7) | 0.500 | 0.467 (11 · 6 · 13) |
+
+- temperature 0이어도 Gemma 답 글자는 매번 달라요 (seed를 줘도 같음). m0 등급이 바뀌는 문항은 2~3개라, v1(Gemma) → v2(Gemma) 차이(+0.05, 1.5문항)는 흔들림과 비슷한 크기예요
+- 검색 때문에 바뀐 게 분명한 문항: fin-025 · fin-037 (근거가 정답 쪽으로 바뀌고 정답이 됨)
+- 숫자 · 조항 점수: 정답에 숫자 · 날짜 · 기관명(m0 핵심값)이 있는 문항만의 m0 점수 평균
