@@ -33,7 +33,7 @@ def test_v3_search_settings_same_as_v2():
 
 
 def test_v3_answer_settings_same_as_v2():
-    keys = ("MODEL", "TEMPERATURE", "K", "PROMPT")
+    keys = ("GEMINI_MODEL", "GEMMA_MODEL", "TEMPERATURE", "MAX_RETRIES", "K", "PROMPT")
     a, b = constants(ROOT / "v2-woong3e" / "bot.py"), constants(ROOT / "v3-woong3e" / "bot.py")
     assert {k: a[k] for k in keys} == {k: b[k] for k in keys}
 
