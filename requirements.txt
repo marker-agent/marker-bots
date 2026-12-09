@@ -21,3 +21,6 @@ uvicorn
 kiwipiepy
 rank-bm25
 langchain-ollama
+
+# 봇 확인 화면 (Streamlit, 이슈 #44)
+streamlit
