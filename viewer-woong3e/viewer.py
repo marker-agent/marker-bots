@@ -1,4 +1,4 @@
-"""woong3e 봇 확인 화면 (Streamlit, 이슈 #44): 질문 · 답 · 검색 근거 · 유사도 · 버전 선택.
+"""봇 확인 화면 (Streamlit, 이슈 #44): 질문 · 답 · 검색 근거 · 유사도 · 버전 선택.
 
 개발 확인용이에요 (MARKER 최종 화면 React와는 따로). 같은 화면에서 버전만 바꿔 끼워요.
 각 버전 폴더의 bot.py를 그대로 불러서 ask()로 답을 받고, 근거 점수는 그 버전의 검색 부품으로 다시 계산해 보여 줘요.
@@ -94,8 +94,8 @@ def fmt(x, digits: int = 4) -> str:
 
 
 # ── 화면 ──────────────────────────────────────────────
-st.set_page_config(page_title="woong3e 봇 확인", layout="wide")
-st.title("woong3e 봇 확인 화면")
+st.set_page_config(page_title="봇 확인", layout="wide")
+st.title("봇 확인 화면")
 
 with st.sidebar:
     version = st.radio("버전", list(VERSIONS), index=0)
