@@ -1,11 +1,12 @@
 """챗봇 v2 (woong3e) API: POST /chat
 
-실행 (이 폴더에서, Ollama가 켜져 있고 gemma4:e2b를 받아 둔 상태):
+실행 (이 폴더에서, .env에 GOOGLE_API_KEY):
     uvicorn app:app --port 8002
+    V2_LLM=gemma uvicorn app:app --port 8002   # 곁가지 실험: 로컬 Gemma (Ollama)
 """
 
 from fastapi import FastAPI, HTTPException
-from ollama import ResponseError
+from langchain_core.exceptions import ModelError
 from pydantic import BaseModel
 
 from bot import ask
@@ -34,7 +35,11 @@ class ChatResponse(BaseModel):
 def chat(req: ChatRequest) -> dict:
     try:
         return ask(req.message, req.session_id)
-    except ConnectionError as e:  # Ollama가 꺼져 있음: 봇 고장(500)과 구분되게 503으로
+    except ModelError as e:  # Gemini 쪽 문제(503 붐빔, 429 하루 한도 등): 봇 고장(500)과 구분되게 503으로 (v1과 같음)
+        raise HTTPException(status_code=503, detail=f"Gemini 호출 실패, 잠시 뒤 다시 시도하세요: {e}") from e
+    except ConnectionError as e:  # 곁가지 Gemma: Ollama가 꺼져 있음
         raise HTTPException(status_code=503, detail=f"Ollama에 연결하지 못했어요. `ollama serve`를 켜 주세요: {e}") from e
-    except ResponseError as e:  # 모델을 아직 안 받았을 때(404) 등
-        raise HTTPException(status_code=503, detail=f"Ollama 호출 실패 (`ollama pull gemma4:e2b` 했나요?): {e}") from e
+    except Exception as e:
+        if type(e).__module__.startswith("ollama"):  # 곁가지 Gemma: 모델을 안 받았을 때(404) 등
+            raise HTTPException(status_code=503, detail=f"Ollama 호출 실패: {e}") from e
+        raise

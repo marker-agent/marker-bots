@@ -6,7 +6,9 @@
     python v2-woong3e/collect_answers.py --bot v1-gemma --out data/answers/v1g-run1.jsonl     # v1 검색 + Gemma
     python v2-woong3e/collect_answers.py --bot v1-woong3e --out data/answers/v1-run1.jsonl   # v1 그대로 (Gemini, GOOGLE_API_KEY 필요)
 
---bot v1-gemma: v2 봇의 /chat을 쓰되 검색만 v1(벡터 위 1개)으로 바꾼 측정용 실행.
+v2 봇의 답변 LLM은 gemini-3.5-flash-lite가 기본이에요. V2_LLM=gemma 를 앞에 붙이면 Gemma로 받아요 (곁가지 실험).
+
+--bot v1-gemma: v2 봇의 /chat을 쓰되 검색만 v1(벡터 위 1개)으로, LLM은 Gemma로 바꾼 측정용 실행 (곁가지 실험).
   프롬프트 · 조각 1개 · LLM(Gemma)은 v2와 같아서 v2와의 차이가 BM25 하나로만 남는다. v1-woong3e/ 코드는 안 건드림.
 
 - 서버를 따로 켜지 않고 FastAPI TestClient로 그 봇 폴더의 app.py `/chat`을 부른다 (요청 · 응답은 서버와 같음).
@@ -38,6 +40,8 @@ def main() -> None:
     p.add_argument("--sleep", type=float, default=0, help="질문 사이 쉬는 초 (Gemini 분당 한도용)")
     a = p.parse_args()
 
+    if a.bot == "v1-gemma":
+        os.environ["V2_LLM"] = "gemma"  # v1 검색 + Gemma 측정용 (bot을 불러오기 전에)
     bot_dir = ROOT / BOT_DIRS[a.bot]
     sys.path.insert(0, str(bot_dir))
     os.chdir(bot_dir)
