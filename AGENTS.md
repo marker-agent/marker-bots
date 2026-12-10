@@ -21,6 +21,10 @@
 - 작업은 이슈에서 시작하고 PR 본문에 `Closes #번호`를 적어요.
 - 커밋 메시지는 `종류: 무엇을 했는지` (`feat` `fix` `docs` `refactor` `test` `chore`).
 - **커밋 메시지와 PR 본문에 AI 도구 서명을 넣지 않아요.** (`Co-Authored-By: Claude …`, `🤖 Generated with …` 금지)
+- **PR을 올릴 때마다 Slack 공유 글을 3줄 이내로 같이 써요** (12/10). PR 본문을 길게 옮기지 않아요. AI 도구는 PR을 만든 뒤 아래 모양의 글을 써 주고, Slack에는 사람이 올려요.
+  1. 무엇을 했는지 + PR 링크
+  2. 왜 했는지 또는 바뀐 점 (점수가 있으면 숫자)
+  3. 리뷰어 멘션 + 봐 줄 곳
 - API 키는 `.env`에만 넣어요. 새 키는 `.env.example`에 이름만 추가해요.
 - PDF · Chroma · 질문 데이터는 커밋하지 않아요 (`data/`, `.chroma/`는 git 제외).
 - PR마다 GitHub Actions(`test`)가 `tests/`를 돌려요 (`pytest -q`, 키 · Chroma 없이 문법 · 봇마다 `POST /chat` · 키 유출만 봄). **통과해야 `dev` · `main`에 합칠 수 있어요.**
