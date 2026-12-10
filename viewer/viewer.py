@@ -5,7 +5,7 @@
 봇 코드는 고치지 않아요 (v1은 읽기 전용).
 
 실행 (레포 맨 위에서, .env에 GOOGLE_API_KEY, Chroma가 있어야 함):
-    streamlit run viewer-woong3e/viewer.py
+    streamlit run viewer/viewer.py
 """
 
 from __future__ import annotations
@@ -25,8 +25,8 @@ SHOW_CANDIDATES = 5  # 근거 후보 몇 개까지 보여 줄지 (LLM에는 각 
 
 # 버전 이름 → 폴더. 폴더마다 bot.py가 있고 ask(question) -> {answer, sources, llm}
 VERSIONS = {
-    "v3-finance (KURE-v1 + BM25)": "v3-woong3e",
-    "v2-finance (ko-sroberta + BM25)": "v2-woong3e",
+    "v3-finance (KURE-v1 + BM25)": "v3-finance",
+    "v2-finance (ko-sroberta + BM25)": "v2-finance",
     "v1-finance (벡터 1개, 읽기 전용)": "v1-woong3e",
 }
 # 버전 폴더끼리 이름이 겹치는 모듈. 다른 버전을 불러오기 전에 sys.modules에서 비워야 섞이지 않는다
