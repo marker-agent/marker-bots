@@ -16,3 +16,8 @@ pyarrow
 langgraph
 fastapi
 uvicorn
+
+# v2부터: 키워드 검색 (Kiwi 형태소 분석 + BM25) · 답변 LLM Gemma (Ollama)
+kiwipiepy
+rank-bm25
+langchain-ollama
