@@ -6,7 +6,7 @@
 | 폴더 | 내용 |
 | --- | --- |
 | `common/` | 공통 RAG (넣기 스크립트 · 설정) |
-| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`. v1~v4는 체인, v5부터 LangGraph) |
+| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`. v1~v5는 체인, v6부터 LangGraph) |
 | `experiments/` | 임베딩 · 리랭커 같은 비교 실험 스크립트 (데이터와 결과는 `data/`에, git 제외) |
 | `korag-admin/` | korag 행정 문서 실험 봇 v1 · v2 (m0 수치 확인용 테스트, [README](korag-admin/README.md)) |
 
