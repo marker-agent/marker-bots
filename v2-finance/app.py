@@ -1,4 +1,4 @@
-"""챗봇 v2 (woong3e) API: POST /chat
+"""챗봇 v2-finance API: POST /chat
 
 실행 (이 폴더에서, .env에 GOOGLE_API_KEY):
     uvicorn app:app --port 8002
@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from bot import ask
 
-app = FastAPI(title="v2-woong3e")
+app = FastAPI(title="v2-finance")
 
 
 class ChatRequest(BaseModel):

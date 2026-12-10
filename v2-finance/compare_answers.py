@@ -1,7 +1,7 @@
 """collect_answers.py로 받은 답 파일들을 marker m0 규칙 채점기로 채점하고 나란히 비교한다.
 
 실행 (레포 맨 위에서, marker 레포의 agent 폴더 경로를 넘김. marker는 읽기만 함):
-    python v2-woong3e/compare_answers.py --marker ../marker/agent \\
+    python v2-finance/compare_answers.py --marker ../marker/agent \\
         "v1(Gemma)=data/answers/v1-gemma-run1.jsonl,data/answers/v1-gemma-run2.jsonl" \\
         "v2(Gemma)=data/answers/v2-woong3e-run1.jsonl,data/answers/v2-woong3e-run2.jsonl"
 

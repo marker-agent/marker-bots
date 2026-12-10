@@ -1,4 +1,4 @@
-# v2-woong3e
+# v2-finance
 
 v1-woong3e에 **키워드 검색(Kiwi 형태소 분석 + BM25)** 하나를 더한 챗봇 v2예요.
 벡터 검색과 BM25 검색의 순위를 RRF로 합친 뒤, 맨 위 조각 **1개**를 Gemini(`gemini-3.5-flash-lite`)가 보고 답해요.
@@ -21,7 +21,7 @@ v1-woong3e에 **키워드 검색(Kiwi 형태소 분석 + BM25)** 하나를 더�
 ```bash
 pip install -r requirements.txt     # kiwipiepy · rank-bm25 · langchain-ollama가 새로 들어감
 
-cd v2-woong3e
+cd v2-finance
 python bot.py "질문"                 # 서버 없이 한 번 물어보기
 uvicorn app:app --port 8002          # 서버 켜기
 V2_LLM=gemma uvicorn app:app --port 8002   # 곁가지 실험: 로컬 Gemma (ollama pull gemma4:e2b 필요)
@@ -38,7 +38,7 @@ V2_LLM=gemma uvicorn app:app --port 8002   # 곁가지 실험: 로컬 Gemma (oll
 ## 검색 비교 (금융 공통 30)
 
 ```bash
-python v2-woong3e/eval_retrieval.py
+python v2-finance/eval_retrieval.py
 ```
 
 | 검색 | hit@1 | hit@3 | hit@5 |
@@ -54,9 +54,9 @@ python v2-woong3e/eval_retrieval.py
 12/9 결정 전 Gemma로 잰 결과예요. 지금 기본 LLM(Gemini) 결과는 PR #46 본문 "추가 (12/9)" 섹션에 있어요.
 
 ```bash
-V2_LLM=gemma python v2-woong3e/collect_answers.py --bot v2-woong3e --out data/answers/v2-woong3e-run1.jsonl   # run2도 같이
-python v2-woong3e/collect_answers.py --bot v1-gemma   --out data/answers/v1-gemma-run1.jsonl     # v1 검색 + Gemma
-python v2-woong3e/compare_answers.py --marker <marker 레포>/agent \
+V2_LLM=gemma python v2-finance/collect_answers.py --bot v2-finance --out data/answers/v2-woong3e-run1.jsonl   # run2도 같이
+python v2-finance/collect_answers.py --bot v1-gemma   --out data/answers/v1-gemma-run1.jsonl     # v1 검색 + Gemma
+python v2-finance/compare_answers.py --marker <marker 레포>/agent \
   "v1(Gemma)=data/answers/v1-gemma-run1.jsonl,data/answers/v1-gemma-run2.jsonl" \
   "v2(Gemma)=data/answers/v2-woong3e-run1.jsonl,data/answers/v2-woong3e-run2.jsonl"
 ```

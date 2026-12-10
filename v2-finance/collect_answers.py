@@ -1,10 +1,10 @@
 """금융 공통 30을 봇의 POST /chat에 하나씩 묻고, 답을 MARKER 답 파일 모양(jsonl)으로 저장한다.
 
 실행 (레포 맨 위에서):
-    python v2-woong3e/collect_answers.py --bot v2-woong3e --out data/answers/v2-run1.jsonl
-    python v2-woong3e/collect_answers.py --bot v2-woong3e --out data/answers/v2-run2.jsonl   # 흔들림 재기
-    python v2-woong3e/collect_answers.py --bot v1-gemma --out data/answers/v1g-run1.jsonl     # v1 검색 + Gemma
-    python v2-woong3e/collect_answers.py --bot v1-woong3e --out data/answers/v1-run1.jsonl   # v1 그대로 (Gemini, GOOGLE_API_KEY 필요)
+    python v2-finance/collect_answers.py --bot v2-finance --out data/answers/v2-run1.jsonl
+    python v2-finance/collect_answers.py --bot v2-finance --out data/answers/v2-run2.jsonl   # 흔들림 재기
+    python v2-finance/collect_answers.py --bot v1-gemma --out data/answers/v1g-run1.jsonl     # v1 검색 + Gemma
+    python v2-finance/collect_answers.py --bot v1-woong3e --out data/answers/v1-run1.jsonl   # v1 그대로 (Gemini, GOOGLE_API_KEY 필요)
 
 v2 봇의 답변 LLM은 gemini-3.5-flash-lite가 기본이에요. V2_LLM=gemma 를 앞에 붙이면 Gemma로 받아요 (곁가지 실험).
 
@@ -27,8 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "data" / "allganize" / "finance" / "questions_finance.jsonl"
-VERSIONS = {"v1-woong3e": "v1-finance", "v1-gemma": "v1-finance", "v2-woong3e": "v2-finance"}
-BOT_DIRS = {"v1-woong3e": "v1-woong3e", "v1-gemma": "v2-woong3e", "v2-woong3e": "v2-woong3e"}
+VERSIONS = {"v1-woong3e": "v1-finance", "v1-gemma": "v1-finance", "v2-finance": "v2-finance"}
+BOT_DIRS = {"v1-woong3e": "v1-woong3e", "v1-gemma": "v2-finance", "v2-finance": "v2-finance"}
 
 
 def main() -> None:
@@ -49,7 +49,7 @@ def main() -> None:
     from fastapi.testclient import TestClient
 
     if a.bot == "v1-gemma":
-        import bot  # v2-woong3e/bot.py (app이 이미 불러옴)
+        import bot  # v2-finance/bot.py (app이 이미 불러옴)
 
         hs = bot.search
         hs.search = lambda question, k=1: [hs.docs[i] for i in hs.vector_ids(question, k)]  # v1 검색: 벡터만

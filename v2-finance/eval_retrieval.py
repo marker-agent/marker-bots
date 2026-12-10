@@ -1,7 +1,7 @@
 """v1(벡터만)과 v2(벡터 + Kiwi BM25, RRF) 검색 적중률을 금융 공통 30으로 나란히 잰다.
 
 실행 (레포 맨 위에서):
-    python v2-woong3e/eval_retrieval.py
+    python v2-finance/eval_retrieval.py
 
 hit@k: 위에서 k개 안에 정답 파일의 정답 쪽 조각이 하나라도 있으면 맞음 (common/ingest.py --check와 같은 기준).
 v1 · v2 모두 LLM에는 조각 1개만 넘기니 hit@1이 실제 봇 검색 점수예요.

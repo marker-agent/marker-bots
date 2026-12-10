@@ -1,9 +1,9 @@
-"""챗봇 v2 (woong3e): v1 + Kiwi BM25 키워드 검색(RRF로 합침) → 조각 1개 → Gemini가 답하는 LangChain 체인.
+"""챗봇 v2-finance: v1 + Kiwi BM25 키워드 검색(RRF로 합침) → 조각 1개 → Gemini가 답하는 LangChain 체인.
 
 v1에서 바뀐 것은 검색 하나(BM25 더하기)뿐이에요. 답변 LLM은 v1과 같은 gemini-3.5-flash-lite (12/9 결정, marker #111).
 
 혼자 돌려 보기 (레포 어디서든, .env에 GOOGLE_API_KEY):
-    python v2-woong3e/bot.py "질문"
+    python v2-finance/bot.py "질문"
 
 곁가지 실험: 환경 변수 V2_LLM=gemma 로 켜면 로컬 Gemma(gemma4:e2b, Ollama)로 답한다 (측정용).
 """

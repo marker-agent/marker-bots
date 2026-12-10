@@ -1,4 +1,4 @@
-"""v2-woong3e 검색 부품 검사. rrf_fuse는 키 · Chroma 없이, tokenize는 kiwipiepy가 깔려 있을 때만 돈다."""
+"""v2-finance 검색 부품 검사. rrf_fuse는 키 · Chroma 없이, tokenize는 kiwipiepy가 깔려 있을 때만 돈다."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-PATH = Path(__file__).resolve().parents[1] / "v2-woong3e" / "retrieval.py"
-spec = importlib.util.spec_from_file_location("v2_woong3e_retrieval", PATH)
+PATH = Path(__file__).resolve().parents[1] / "v2-finance" / "retrieval.py"
+spec = importlib.util.spec_from_file_location("v2_finance_retrieval", PATH)
 retrieval = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(retrieval)
 
