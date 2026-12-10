@@ -1,12 +1,18 @@
 # marker-bots
 
 [MARKER](https://github.com/marker-agent/marker)가 질문을 던지고 채점할 **평가 대상 챗봇**을 모아 두는 레포예요.
-과제 설명은 팀 노션 "과제: 약관 챗봇 v1 만들기"에 있어요.
+
+> **12/10부터 새 봇은 장르별(금융 · 커머스 · 교육 · 공공)로 만들어요.** 규칙은 [AGENTS.md](AGENTS.md) "봇 만드는 규칙"을 보세요.
+> 문서 받기 (`<장르>`는 `finance` · `commerce` · `education` · `public`):
+> `hf download marker-agent/marker-rag-dec2026-<장르> --repo-type dataset --local-dir data/dec2026/<장르>`
+> 교육 문서는 HF README에 적힌 공식 Q&A 쪽을 빼고 색인해요.
+>
+> 아래 1 ~ 3과 기준 점수는 **은퇴한 v1 봇**(Allganize 금융)용이에요.
 
 | 폴더 | 내용 |
 | --- | --- |
 | `common/` | 공통 RAG (넣기 스크립트 · 설정) |
-| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`. v1~v5는 체인, v6부터 LangGraph) |
+| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`) |
 | `experiments/` | 임베딩 · 리랭커 같은 비교 실험 스크립트 (데이터와 결과는 `data/`에, git 제외) |
 | `korag-admin/` | korag 행정 문서 실험 봇 v1 · v2 (m0 수치 확인용 테스트, [README](korag-admin/README.md)) |
 
@@ -71,7 +77,7 @@ retriever = load_store().as_retriever(search_kwargs={"k": 1})   # v1은 k=1
 
 - 금융 질문 60개를 유형·문서가 반반이 되게 나눴어요.
 - **공통 30개**(허깅페이스 `questions_finance.jsonl`): 모두 같은 질문으로 봇을 돌려 비교·튜닝하는 데 써요.
-- **시험 30개**: 봉인 시험용이라 공유하지 않아요 (12/4 v1 채점에 쓰고 폐기). 봉인 시험지는 매주 1개를 조영동이 따로 보관해요. 예전에 받은 60개 파일이 있으면 지우고 다시 받아 주세요.
+- **시험 30개**: 봉인 시험용이라 공유하지 않아요 (12/4 v1 채점에 쓰고 폐기). 봉인 시험지는 조영동이 따로 보관해요. 예전에 받은 60개 파일이 있으면 지우고 다시 받아 주세요.
 
 ## 기준 점수 (v1 설정, 공통 30개)
 
