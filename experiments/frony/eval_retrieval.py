@@ -32,7 +32,7 @@ DATA = ROOT / "data" / "frony"
 OUT = DATA / "results"
 CACHE = DATA / "cache"
 
-# W6 봉인 시험이 법률이라 절대 넣지 않는다.
+# 실험한 12/2에는 W6 시험이 법률이라 뺐다. 12/9에 W6 장르는 바뀌었지만 예전 결과와 비교하려고 그대로 뺀다.
 BANNED = {"AI허브_금융법률"}
 # RAG 검색(질문 → 긴 문단)과 성격이 다른 출처
 SKIP = {"klue-nli", "klue-sts", "kakao-nli", "kakao-sts", "AI허브_추상요약", "AI허브_이벤트"}
