@@ -62,9 +62,12 @@ def ask_detailed(question: str) -> dict:
 
 
 def ask(question: str) -> dict:
-    """`/chat`이 쓰는 함수. 팀이 정한 모양 {answer, sources}만 돌려준다."""
+    """`/chat`이 쓰는 함수. 팀이 정한 모양 {answer, sources, llm}만 돌려준다.
+
+    llm: 봇이 쓴 LLM 모델 이름 (MARKER가 run.llm에 기록, marker docs/data-format.md)
+    """
     r = ask_detailed(question)
-    return {"answer": r["answer"], "sources": r["sources"]}
+    return {"answer": r["answer"], "sources": r["sources"], "llm": MODEL}
 
 
 if __name__ == "__main__":

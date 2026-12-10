@@ -2,7 +2,7 @@
 
 실행 (레포 맨 위에서): python korag-admin/fetch_korag.py
   - 기본은 행정(administration) PDF만 저장 (약 180MB). --all 이면 법률 뺀 전부.
-  - 법률이 든 원본 parquet은 다 풀고 나서 지운다 (W6 봉인 시험용이라 받아 두지 않음).
+  - 법률이 든 원본 parquet은 다 풀고 나서 지운다 (이 실험은 행정만 써서 받아 두지 않음).
     중간에 오류가 나거나 Ctrl+C로 멈춰도 지운다 (try/finally).
   - 필요한 것: pip install pyarrow huggingface_hub
 """
