@@ -25,8 +25,10 @@ curl -X POST http://localhost:8001/chat -H "Content-Type: application/json" -d "
 응답 모양:
 
 ```json
-{"answer": "...", "sources": [{"chunk_id": "f07-p7-c1", "source": "....pdf", "page": 7, "domain": "finance"}]}
+{"answer": "...", "sources": [{"chunk_id": "f07-p7-c1", "source": "....pdf", "page": 7, "domain": "finance"}], "llm": "gemini-3.5-flash-lite"}
 ```
+
+`llm`은 봇이 쓴 LLM 모델 이름(`bot.py`의 `MODEL`, `BOT_MODEL` 환경변수로 바꿈)이에요. MARKER가 이 값으로 `run.llm`을 채워요 (marker `docs/data-format.md`).
 
 ## 모델
 
