@@ -1,7 +1,7 @@
 """v2(ko-sroberta + BM25)와 v3(KURE-v1 + BM25) 검색 적중률을 금융 공통 30으로 나란히 잰다.
 
-실행 (레포 맨 위에서, 먼저 python v3-woong3e/kure_store.py):
-    python v3-woong3e/eval_retrieval.py
+실행 (레포 맨 위에서, 먼저 python v3-finance/kure_store.py):
+    python v3-finance/eval_retrieval.py
 
 hit@k: 위에서 k개 안에 정답 파일의 정답 쪽 조각이 하나라도 있으면 맞음 (common/ingest.py --check와 같은 기준).
 v2 · v3 모두 LLM에는 조각 1개만 넘기니 hit@1이 실제 봇 검색 점수예요.
@@ -27,8 +27,8 @@ def load_module(name: str, path: Path):
 
 
 def main() -> None:
-    v2 = load_module("v2_retrieval", ROOT / "v2-woong3e" / "retrieval.py").HybridSearch()
-    v3 = load_module("v3_retrieval", ROOT / "v3-woong3e" / "retrieval.py").HybridSearch()
+    v2 = load_module("v2_retrieval", ROOT / "v2-finance" / "retrieval.py").HybridSearch()
+    v3 = load_module("v3_retrieval", ROOT / "v3-finance" / "retrieval.py").HybridSearch()
     questions = [json.loads(line) for line in open(ROOT / "data/allganize/finance/questions_finance.jsonl", encoding="utf-8")]
     docs = v3.docs  # 조각은 v2 · v3가 같다 (chunk_id 같음)
     assert set(v2.docs) == set(v3.docs), "v2 · v3 조각이 다름"

@@ -5,7 +5,7 @@
 바뀌는 것은 임베딩 하나: jhgan/ko-sroberta-multitask → nlpai-lab/KURE-v1.
 
 넣기 (레포 맨 위에서, 한 번만. 처음에 모델 약 2.3GB를 받음):
-    python v3-woong3e/kure_store.py
+    python v3-finance/kure_store.py
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def load_store():
     from langchain_chroma import Chroma
 
     if not PERSIST_DIR.exists():
-        raise FileNotFoundError(f"{PERSIST_DIR} 가 없어요. 먼저 `python v3-woong3e/kure_store.py` 를 실행하세요.")
+        raise FileNotFoundError(f"{PERSIST_DIR} 가 없어요. 먼저 `python v3-finance/kure_store.py` 를 실행하세요.")
     return Chroma(collection_name=COLLECTION, embedding_function=make_embeddings(), persist_directory=str(PERSIST_DIR))
 
 

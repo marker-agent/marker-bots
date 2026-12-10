@@ -1,9 +1,9 @@
 """금융 공통 30을 v3 봇의 POST /chat에 하나씩 묻고, 답을 MARKER 답 파일 모양(jsonl)으로 저장한다.
-(v2-woong3e/collect_answers.py와 같은 방식. v2 답은 그쪽 스크립트로 받는다)
+(v2-finance/collect_answers.py와 같은 방식. v2 답은 그쪽 스크립트로 받는다)
 
 실행 (레포 맨 위에서):
-    python v3-woong3e/collect_answers.py --out data/answers/v3-woong3e-run1.jsonl
-    python v3-woong3e/collect_answers.py --out data/answers/v3-woong3e-run2.jsonl   # 흔들림 재기
+    python v3-finance/collect_answers.py --out data/answers/v3-woong3e-run1.jsonl
+    python v3-finance/collect_answers.py --out data/answers/v3-woong3e-run2.jsonl   # 흔들림 재기
 
 - 서버를 따로 켜지 않고 FastAPI TestClient로 그 봇 폴더의 app.py `/chat`을 부른다 (요청 · 응답은 서버와 같음).
 - 한 줄 모양은 marker agent/connect/run_ask.py 답 파일과 같은 칸(id, version, botName, question, gold_*, answer,
@@ -21,13 +21,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "data" / "allganize" / "finance" / "questions_finance.jsonl"
-VERSIONS = {"v3-woong3e": "v3-finance"}
-BOT_DIRS = {"v3-woong3e": "v3-woong3e"}
+VERSIONS = {"v3-finance": "v3-finance"}
+BOT_DIRS = {"v3-finance": "v3-finance"}
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--bot", choices=list(VERSIONS), default="v3-woong3e")
+    p.add_argument("--bot", choices=list(VERSIONS), default="v3-finance")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--limit", type=int)
     p.add_argument("--resume", action="store_true", help="--out에 이미 성공한 질문은 건너뛰고 실패한 것만 다시 묻기")

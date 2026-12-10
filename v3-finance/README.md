@@ -1,6 +1,6 @@
-# v3-woong3e
+# v3-finance
 
-v2-woong3e에서 **벡터 검색의 임베딩 하나만** 바꾼 챗봇 v3예요 (`jhgan/ko-sroberta-multitask` → `nlpai-lab/KURE-v1`).
+v2-finance에서 **벡터 검색의 임베딩 하나만** 바꾼 챗봇 v3예요 (`jhgan/ko-sroberta-multitask` → `nlpai-lab/KURE-v1`).
 KURE-v1 벡터 검색과 Kiwi BM25 검색의 순위를 RRF로 합친 뒤, 맨 위 조각 **1개**를 Gemini(`gemini-3.5-flash-lite`)가 보고 답해요.
 
 | 설정 | 값 | v2와 비교 |
@@ -19,9 +19,9 @@ KURE-v1 벡터 검색과 Kiwi BM25 검색의 순위를 RRF로 합친 뒤, 맨 �
 먼저 레포 [README](../README.md) "0. 준비"(데이터 받기 → `.env`에 `GOOGLE_API_KEY`)를 끝내고, `pip install -r requirements.txt`를 해요.
 
 ```bash
-python v3-woong3e/kure_store.py      # KURE Chroma 만들기 (한 번만. 처음에 모델 약 2.3GB를 받음, 맥 GPU에서 1분쯤)
+python v3-finance/kure_store.py      # KURE Chroma 만들기 (한 번만. 처음에 모델 약 2.3GB를 받음, 맥 GPU에서 1분쯤)
 
-cd v3-woong3e
+cd v3-finance
 python bot.py "질문"                 # 서버 없이 한 번 물어보기
 uvicorn app:app --port 8003          # 서버 켜기
 ```
@@ -31,8 +31,8 @@ uvicorn app:app --port 8003          # 서버 켜기
 ## 측정 (금융 공통 30)
 
 ```bash
-python v3-woong3e/eval_retrieval.py                                             # 검색 적중률 v2 · v3 나란히
-python v3-woong3e/collect_answers.py --out data/answers/v3-woong3e-run1.jsonl   # 답 받기 (run2도 같이)
+python v3-finance/eval_retrieval.py                                             # 검색 적중률 v2 · v3 나란히
+python v3-finance/collect_answers.py --out data/answers/v3-woong3e-run1.jsonl   # 답 받기 (run2도 같이)
 ```
 
 답 파일은 marker 답 파일 모양이라 그대로 채점에 넣을 수 있어요. v2~v4 답변 점수는 m1으로 채점해요.

@@ -1,10 +1,10 @@
-"""챗봇 v3 (woong3e): KURE-v1 벡터 + Kiwi BM25 (RRF) → 조각 1개 → Gemini가 답하는 LangChain 체인.
+"""챗봇 v3-finance: KURE-v1 벡터 + Kiwi BM25 (RRF) → 조각 1개 → Gemini가 답하는 LangChain 체인.
 
 v2에서 바뀐 것은 벡터 검색의 임베딩 하나(ko-sroberta → KURE-v1)뿐이에요.
 답변 LLM은 v1 · v2와 같은 gemini-3.5-flash-lite (12/9 결정, marker #111).
 
 혼자 돌려 보기 (레포 어디서든, .env에 GOOGLE_API_KEY, v3 KURE Chroma가 있어야 함):
-    python v3-woong3e/bot.py "질문"
+    python v3-finance/bot.py "질문"
 
 곁가지 실험: 환경 변수 V3_LLM=gemma 로 켜면 로컬 Gemma(gemma4:e2b, Ollama)로 답한다 (측정용).
 """
