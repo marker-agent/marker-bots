@@ -22,7 +22,9 @@
 - 커밋 메시지는 `종류: 무엇을 했는지` (`feat` `fix` `docs` `refactor` `test` `chore`).
 - **커밋 메시지와 PR 본문에 AI 도구 서명을 넣지 않아요.** (`Co-Authored-By: Claude …`, `🤖 Generated with …` 금지)
 - **PR을 올릴 때마다 Slack 공유 글을 3줄 이내로 같이 써요** (12/10). PR 본문을 길게 옮기지 않아요. AI 도구는 PR을 만든 뒤 아래 모양의 글을 써 주고, Slack에는 사람이 올려요.
-  1. 무엇을 했는지 + PR 링크
+  - 맨 윗줄에는 아래처럼 레포 · 이름 · PR 링크 · 상태(올림 / 업데이트 / 합침) · 날짜를 적어요 (3줄에 안 들어가요).
+    `[bots] 이름 [#51](https://github.com/marker-agent/marker-bots/pull/51) 업데이트 (12/8 오후)`
+  1. 무엇을 했는지
   2. 왜 했는지 또는 바뀐 점 (점수가 있으면 숫자)
   3. 리뷰어 멘션 + 봐 줄 곳
 - API 키는 `.env`에만 넣어요. 새 키는 `.env.example`에 이름만 추가해요.
