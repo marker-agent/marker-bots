@@ -1,4 +1,4 @@
-"""표 · 이미지 쪽 글자 뽑기 비교: pypdf(지금) · PyMuPDF · RapidOCR(로컬 OCR) · Gemini(VLM).
+"""표 · 이미지 쪽 글자 뽑기 비교: pypdf(지금) · pypdfium2 · RapidOCR(로컬 OCR) · Gemini(VLM).
 
 봇 · MARKER의 표 · 이미지 읽기에 쓸 도구를 고르려고 잰다 (영동님 요청 12/10, 12/13까지). 자세한 건 README.md.
 
@@ -83,9 +83,17 @@ def load_pages(genres: list[str]) -> list[dict]:
 
 
 def render_png(file: str, page: int) -> bytes:
-    import pymupdf
-    with pymupdf.open(file) as doc:
-        return doc[page - 1].get_pixmap(dpi=DPI).tobytes("png")
+    import io
+
+    import pypdfium2 as pdfium  # PyMuPDF는 AGPL이라 MIT로 옮겨 쓸 수 있는 pdfium을 쓴다
+    doc = pdfium.PdfDocument(file)
+    try:
+        img = doc[page - 1].render(scale=DPI / 72).to_pil()
+    finally:
+        doc.close()
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def run_pypdf(file, page, _ctx):
@@ -93,10 +101,13 @@ def run_pypdf(file, page, _ctx):
     return PdfReader(file).pages[page - 1].extract_text() or "", {}
 
 
-def run_pymupdf(file, page, _ctx):
-    import pymupdf
-    with pymupdf.open(file) as doc:
-        return doc[page - 1].get_text(), {}
+def run_pdfium(file, page, _ctx):
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(file)
+    try:
+        return doc[page - 1].get_textpage().get_text_range(), {}
+    finally:
+        doc.close()
 
 
 def run_rapidocr(file, page, ctx):
@@ -123,7 +134,7 @@ def run_gemini(file, page, ctx):
     return resp.text or "", {"input_tokens": u.prompt_token_count, "output_tokens": u.candidates_token_count}
 
 
-METHODS = {"pypdf": run_pypdf, "pymupdf": run_pymupdf, "rapidocr": run_rapidocr, "gemini": run_gemini}
+METHODS = {"pypdf": run_pypdf, "pdfium": run_pdfium, "rapidocr": run_rapidocr, "gemini": run_gemini}
 
 
 def main() -> None:

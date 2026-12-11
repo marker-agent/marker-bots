@@ -21,8 +21,3 @@ uvicorn
 kiwipiepy
 rank-bm25
 langchain-ollama
-
-# 표 · 이미지 쪽 글자 뽑기 비교 (experiments/ocr/)
-pymupdf
-rapidocr
-onnxruntime
