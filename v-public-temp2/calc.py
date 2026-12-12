@@ -6,8 +6,10 @@ values는 dict 목록: {"name", "value", "unit", "qualifier", "src"}
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+
 REFUSAL = "숫자로 답할 수 있는 질문만 받습니다. 답변드리기 어렵습니다."  # "답변드리기 어렵" = MARKER m0 거절 규칙
-UNIT_MISMATCH = "단위가 달라 계산할 수 없습니다. 답변드리기 어렵습니다."
+CALC_FAIL = "{reason} 계산할 수 없습니다. 답변드리기 어렵습니다."  # reason: 단위가 달라 · 값이 모자라 · 0으로 나눠야 해서
 
 OPS = {
     "growth": lambda a, b: (b - a) / a * 100,  # 증가율 % (앞 값이 먼저)
@@ -19,10 +21,20 @@ OP_UNIT = {"growth": "%", "ratio": "%"}  # 나머지는 값의 단위 그대로
 
 
 def format_number(x: float) -> str:
-    """3000.0 → '3,000', 12.345 → '12.3'. 정수면 쉼표, 아니면 소수 한 자리."""
+    """3000.0 → '3,000', 1.04 → '1.04', 0.25 → '0.25', 12.345 → '12.35'.
+
+    정수면 쉼표. 아니면 소수 둘째 자리까지 사사오입(파이썬 기본 반올림은 짝수 쪽이라 안 씀)하고 끝의 0은 뗀다.
+    둘째 자리에서 0이 되는 아주 작은 값(0.004)은 유효숫자 2개로 (0.0040 → '0.004').
+    """
     if abs(x - round(x)) < 1e-9:
         return f"{int(round(x)):,}"
-    return f"{x:,.1f}"
+    d = Decimal(str(x))
+    q = d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if q == 0:
+        return f"{float(f'{x:.2g}')}"
+    whole, _, frac = f"{q:,}".partition(".")
+    frac = frac.rstrip("0")
+    return f"{whole}.{frac}" if frac else whole
 
 
 def format_value(v: dict) -> str:
@@ -31,18 +43,25 @@ def format_value(v: dict) -> str:
     return f"{text} {v['qualifier']}" if v.get("qualifier") else text
 
 
-def compute(op: str, values: list[dict]) -> dict | None:
-    """op로 계산한 결과 값 하나. 계산할 수 없으면(단위 다름 · 값 부족 · 0으로 나눔) None."""
+def compute(op: str, values: list[dict]) -> tuple[dict | None, list[dict], str]:
+    """op로 계산 → (결과 값, 계산에 쓴 값들, 실패 이유). 성공하면 이유는 빈 문자열.
+
+    growth · diff · ratio는 앞의 2개만 쓴다 (3개 이상이면 나머지는 안 씀). sum은 전부.
+    단위 환산은 하지 않는다 (규칙을 단순하게): 쓴 값의 단위가 다르면 실패.
+    """
     nums = [v for v in values if v.get("value") is not None]
-    need = 2 if op in ("growth", "diff", "ratio") else 1
-    if len(nums) < need or len({v.get("unit") or "" for v in nums}) > 1:
-        return None  # 단위 환산은 하지 않는다 (규칙을 단순하게)
-    xs = [float(v["value"]) for v in nums]
+    two = op in ("growth", "diff", "ratio")
+    used = nums[:2] if two else nums
+    if len(used) < (2 if two else 1):
+        return None, used, "값이 모자라"
+    if len({v.get("unit") or "" for v in used}) > 1:
+        return None, used, "단위가 달라"
     try:
-        result = OPS[op](*xs[:2]) if need == 2 else OPS[op](*xs)
+        result = OPS[op](*[float(v["value"]) for v in used])
     except ZeroDivisionError:
-        return None
-    return {"name": op, "value": result, "unit": OP_UNIT.get(op, nums[0].get("unit") or ""), "qualifier": ""}
+        return None, used, "0으로 나눠야 해서"
+    unit = OP_UNIT.get(op, used[0].get("unit") or "")
+    return {"name": op, "value": result, "unit": unit, "qualifier": ""}, used, ""
 
 
 def make_answer(extract: dict, terse: bool = True) -> tuple[str, bool]:
@@ -58,16 +77,21 @@ def make_answer(extract: dict, terse: bool = True) -> tuple[str, bool]:
 
     parts: list[str] = [yesno] if yesno else []
     detail = ""
+    shown = values  # 근거 번호를 붙일 값들
     if op != "none":
-        result = compute(op, values)
-        if result is None:
-            return UNIT_MISMATCH, True
-        parts.append(format_value(result))
-        detail = "(" + " → ".join(format_value(v) for v in values if v.get("value") is not None) + ")"
-    else:
+        result, used, reason = compute(op, values)
+        if result is not None:
+            parts.append(format_value(result))
+            detail = "(" + " → ".join(format_value(v) for v in used) + ")"  # 실제로 계산에 쓴 값만
+            shown = used
+        elif yesno:
+            op = "none"  # 계산은 실패해도 예/아니요는 살리고, 뽑은 값은 그대로 보여 준다
+        else:
+            return CALC_FAIL.format(reason=reason), True
+    if op == "none":
         parts += [format_value(v) for v in values if v.get("value") is not None]
 
-    srcs = sorted({int(v["src"]) for v in values if v.get("src")})
+    srcs = sorted({int(v["src"]) for v in shown if v.get("src")})
     line = "▶ " + " · ".join(parts) + ("  " + "".join(f"[{s}]" for s in srcs) if srcs else "")
     lines = [line]
     if detail:

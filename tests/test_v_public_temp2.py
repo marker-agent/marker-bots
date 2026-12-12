@@ -34,8 +34,15 @@ def test_ops():
     assert calc.OPS["sum"](1, 2, 3) == 6
 
 
-def test_compute_refuses_mixed_units():
-    assert calc.compute("diff", [v(1, "억 원"), v(2, "조 원")]) is None
+def test_compute_says_why_it_failed():
+    assert calc.compute("diff", [v(1, "억 원"), v(2, "조 원")])[::2] == (None, "단위가 달라")
+    assert calc.compute("diff", [v(1, "억 원")])[::2] == (None, "값이 모자라")
+    assert calc.compute("growth", [v(0, "명"), v(5, "명")])[::2] == (None, "0으로 나눠야 해서")
+
+
+def test_fail_message_names_the_reason():
+    answer, refused = calc.make_answer({"yesno": None, "values": [v(3, "명")], "op": "diff"})
+    assert refused and answer.startswith("값이 모자라 계산할 수 없습니다")
 
 
 def test_refusal_when_nothing_extracted():
@@ -72,6 +79,28 @@ def test_terse_off_adds_quote_line():
 def test_growth_shows_inputs():
     answer, _ = calc.make_answer({"yesno": None, "values": [v(100, "억 원", src=1), v(150, "억 원", src=2)], "op": "growth"})
     assert answer.splitlines() == ["▶ 50%  [1][2]", "(100억 원 → 150억 원)"]
+
+
+def test_yesno_kept_when_calc_fails():
+    answer, refused = calc.make_answer({"yesno": "네", "values": [v(1, "억 원", src=1), v(2, "조 원", src=2)], "op": "diff"})
+    assert not refused
+    assert answer == "▶ 네 · 1억 원 · 2조 원  [1][2]"
+
+
+def test_three_values_show_only_the_two_used():
+    vals = [v(1, "%", src=1), v(1.04, "%", src=2), v(9, "%", src=3)]
+    answer, _ = calc.make_answer({"yesno": None, "values": vals, "op": "growth"})
+    assert answer.splitlines() == ["▶ 4%  [1][2]", "(1% → 1.04%)"]
+
+
+def test_format_number_rounding():
+    assert calc.format_number(0.04) == "0.04"
+    assert calc.format_number(0.25) == "0.25"
+    assert calc.format_number(1.04) == "1.04"
+    assert calc.format_number(12.345) == "12.35"
+    assert calc.format_number(12.5) == "12.5"
+    assert calc.format_number(0.004) == "0.004"
+    assert calc.format_number(3000.0) == "3,000"
 
 
 def test_chunk_id_shape():
