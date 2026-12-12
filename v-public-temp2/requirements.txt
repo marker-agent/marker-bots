@@ -1,0 +1,6 @@
+# 계산기 봇 (v-public-temp2) 전용. 공용 requirements.txt를 먼저 깐 뒤:
+#   pip install -r v-public-temp2/requirements.txt
+rapidocr       # 글자가 거의 없는 쪽만 로컬 OCR (PP-OCRv5 mobile 한국어 모델은 처음 실행 때 받아요)
+onnxruntime    # rapidocr가 모델을 돌릴 때 필요
+pypdfium2      # OCR할 쪽을 그림으로 바꾸기
+streamlit      # ui.py 확인 화면
