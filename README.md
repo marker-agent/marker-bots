@@ -2,29 +2,60 @@
 
 [MARKER](https://github.com/marker-agent/marker)가 질문을 던지고 채점할 **평가 대상 챗봇**을 모아 두는 레포예요.
 
-> **12/10부터 새 봇은 장르별(금융 · 커머스 · 교육 · 공공)로 만들어요.** 규칙은 [AGENTS.md](AGENTS.md) "봇 만드는 규칙"을 보세요.
-> 문서 받기 (`<장르>`는 `finance` · `commerce` · `education` · `public`):
-> `hf download marker-agent/marker-rag-dec2026-<장르> --repo-type dataset --local-dir data/dec2026/<장르>`
-> 교육 문서는 HF README에 적힌 공식 Q&A 쪽을 빼고 색인해요.
->
-> 아래 1 ~ 3과 기준 점수는 **은퇴한 v1 봇**(Allganize 금융)용이에요.
+새 봇은 **장르별(금융 · 커머스 · 교육 · 공공)**로 만들고, 봇마다 일부러 다르게 만들어요. 규칙은 [AGENTS.md](AGENTS.md) "봇 만드는 규칙"을 보세요.
 
 | 폴더 | 내용 |
 | --- | --- |
-| `common/` | 공통 RAG (넣기 스크립트 · 설정) |
-| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`) |
-| `experiments/` | 임베딩 · 리랭커 같은 비교 실험 스크립트 (데이터와 결과는 `data/`에, git 제외) |
-| `korag-admin/` | korag 행정 문서 실험 봇 v1 · v2 (m0 수치 확인용 테스트, [README](korag-admin/README.md)) |
-
-규칙은 [AGENTS.md](AGENTS.md)를 보세요.
+| `v<번호>-<장르>/` | 장르별 봇 (예: `v2-finance/`) |
+| `common/` | 공통 RAG 넣기 스크립트 · 설정 (v1 봇이 쓰던 Chroma) |
+| `experiments/` | 비교 실험: 임베딩 · 리랭커(`frony`, `korag`), 표 · 이미지 글자 뽑기(`ocr`). 데이터와 결과는 `data/`에 (git 제외) |
+| `korag-admin/` | korag 행정 문서 실험 봇 (MARKER 채점기 연습용, [README](korag-admin/README.md)) |
+| `v1-<GitHub아이디>/` | **은퇴한 v1 봇.** 저장해 둔 답을 MARKER 성장 그래프의 첫 점으로 쓰려고 남겨 둠 |
 
 ## 0. 준비 (각자 한 번)
 
 1. 레포 받기: `git clone https://github.com/marker-agent/marker-bots.git`
-2. **Gemini 키는 각자 만들어요.** [Google AI Studio](https://aistudio.google.com/apikey)에서 키를 만들고, `.env.example`을 `.env`로 복사한 뒤 `GOOGLE_API_KEY=`에 넣어요. `.env`는 커밋하지 않아요.
-3. 문서와 Chroma는 GitHub에 없어요. 아래 1 · 2를 따라 **허깅페이스에서 받고 내 PC에서 만들어요.**
+2. 키는 각자 만들어 `.env`에만 넣어요. `.env.example`을 `.env`로 복사한 뒤 봇이 쓰는 키를 채워요 (예: Gemini는 [Google AI Studio](https://aistudio.google.com/apikey)에서 만들어 `GOOGLE_API_KEY=`). `.env`는 커밋하지 않아요.
+3. 문서는 GitHub에 없어요. 팀 HF 조직(`marker-agent`, 비공개)에 들어와 있어야 받을 수 있어요.
+   ```bash
+   pip install -U "huggingface_hub[cli]"
+   hf auth login
+   ```
 
-## 1. 문서 받기
+## 장르별 봇 만들기
+
+**문서 받기** (`<장르>`는 `finance` · `commerce` · `education` · `public`):
+
+```bash
+hf download marker-agent/marker-rag-dec2026-<장르> --repo-type dataset --local-dir data/dec2026/<장르>
+```
+
+- 교육 문서는 HF README에 적힌 공식 Q&A 쪽을 빼고 색인해요 (질문 · 답이 그대로 실려 있음).
+- 시험지가 이 문서로 만들어져서, **다른 문서를 넣으면 채점할 수 없어요.** 튜닝용 시험지는 비공개 HF `marker-agent/marker-exam-tuning`에 있어요.
+- 임베딩 · 자르기 · LLM은 **봇마다 달라도 돼요.** 대신 응답 `llm` 칸에 모델 이름을 꼭 넣어요.
+
+**봇이 지킬 모양** (MARKER가 이렇게 불러요, 기준은 marker [data-format.md](https://github.com/marker-agent/marker/blob/dev/docs/data-format.md)):
+
+```bash
+curl -X POST http://localhost:8001/chat -H "Content-Type: application/json" \
+  -d '{"message": "질문", "session_id": "같은 대화면 같은 값 (없어도 됨)"}'
+```
+
+```json
+{ "answer": "...",
+  "sources": [ { "chunk_id": "f07-p7-c1", "source": "문서 파일 이름.pdf", "page": 7 } ],
+  "llm": "gemini-3.5-flash-lite" }
+```
+
+- `sources`는 봇이 본 조각이에요. `page`는 **1부터** 세요. 근거를 안 주는 봇이면 빈 목록이어도 돼요.
+- 봇 폴더에는 README를 두고 **LLM · 특징 · 바뀐 점 3줄**과 실행 방법을 적어요.
+- PR마다 GitHub Actions가 `tests/`를 돌려요 (키 없이 문법 · 봇마다 `POST /chat` · 키 유출만 봄).
+
+## 은퇴한 v1 봇 (Allganize 금융)
+
+아래는 v1 봇 답을 다시 만들거나 돌려 볼 때만 필요해요.
+
+### v1-1. 문서 받기
 
 팀 HF 조직(`marker-agent`)에 들어와 있어야 받을 수 있어요 (비공개).
 
@@ -36,7 +67,7 @@ hf download marker-agent/marker-rag-finance --repo-type dataset --local-dir data
 
 받으면 `data/allganize/finance/`에 `documents_finance.csv`(문서 10개), `questions_finance.jsonl`(공통 평가 질문 30개), `pdfs/`(PDF 10개)가 생겨요. `data/`는 git에 안 올라가요.
 
-## 2. Chroma 만들기 (한 번만)
+### v1-2. Chroma 만들기 (한 번만)
 
 레포 맨 위에서:
 
@@ -48,7 +79,7 @@ python common/ingest.py --check    # 다시 만들지 않고 정확도만
 
 - 저장 위치: `.chroma/allganize-finance-v1-hf/` (git에 안 올라가요)
 - 임베딩 기본값은 `hf`(`jhgan/ko-sroberta-multitask`, 내 PC에서 무료로 돌아감, 처음에 모델을 한 번 받음)
-- 팀은 이 로컬 임베딩으로 통일했어요. 임베딩이 다르면 점수를 비교할 수 없어요 (`--embedding openai`는 비교 실험용으로만 남겨 둠)
+- v1 봇끼리 비교하려고 이 로컬 임베딩으로 통일했었어요 (`--embedding openai`는 비교 실험용). 장르별 봇은 봇마다 달라도 돼요
 
 조각마다 붙는 metadata:
 
@@ -59,7 +90,7 @@ python common/ingest.py --check    # 다시 만들지 않고 정확도만
 | `page` | `4` | **1부터**. 정답의 `target_page_no`와 비교, 형광펜 위치 |
 | `domain` | `finance` | 분야 구분 |
 
-## 3. v1 봇에서 쓰기
+### v1-3. v1 봇에서 쓰기
 
 ```python
 import sys; sys.path.insert(0, "common")
@@ -68,18 +99,18 @@ from rag_common import load_store
 retriever = load_store().as_retriever(search_kwargs={"k": 1})   # v1은 k=1
 ```
 
-## 알려진 문제
+### 알려진 문제
 
-- **f03 (`★2019 제1회 증시콘서트 자료집`) 글자가 절반쯤 깨져요.** 조각 68개 중 36개. PDF 안의 글꼴에 글자 대응표가 없어서 PyPDFLoader도 PyMuPDF도 못 읽어요. 이 문서를 정답으로 하는 질문(공통 30개 중 4개)은 v1에서 거의 틀릴 거예요. 고치려면 OCR이 필요해서 v2 이후 과제로 남겨 둬요.
+- **f03 (`★2019 제1회 증시콘서트 자료집`) 글자가 절반쯤 깨져요.** 조각 68개 중 36개. PDF 안의 글꼴에 글자 대응표가 없어서 PyPDFLoader도 PyMuPDF도 못 읽어요. 이 문서를 정답으로 하는 질문(공통 30개 중 4개)은 v1에서 거의 틀릴 거예요. OCR · VLM 비교는 [experiments/ocr](experiments/ocr/README.md)에 있어요.
 - 그림(image) 질문은 글자가 없어서 검색이 못 찾아요 (공통 30개 기준 hit@5 0%).
 
-## 공통 평가셋 (12/2)
+### 공통 평가셋
 
 - 금융 질문 60개를 유형·문서가 반반이 되게 나눴어요.
 - **공통 30개**(허깅페이스 `questions_finance.jsonl`): 모두 같은 질문으로 봇을 돌려 비교·튜닝하는 데 써요.
-- **시험 30개**: 봉인 시험용이라 공유하지 않아요 (12/4 v1 채점에 쓰고 폐기). 봉인 시험지는 조영동이 따로 보관해요. 예전에 받은 60개 파일이 있으면 지우고 다시 받아 주세요.
+- **시험 30개**: 봉인 시험용이라 공유하지 않아요. 조영동이 보관하고 채점해서 총점만 공유해요. 예전에 받은 60개 파일이 있으면 지우고 다시 받아 주세요.
 
-## 기준 점수 (v1 설정, 공통 30개)
+### 기준 점수 (v1 설정, 공통 30개)
 
 `python common/ingest.py` 결과: 조각 368개
 
