@@ -43,11 +43,11 @@ curl -X POST http://localhost:8001/chat -H "Content-Type: application/json" \
 
 ```json
 { "answer": "...",
-  "sources": [ { "chunk_id": "f07-p7-c1", "source": "문서 파일 이름.pdf", "page": 7 } ],
+  "sources": [ { "chunk_id": "pub08-p7-c1", "source": "PUB-D08 소음ㆍ진동.pdf", "page": 7 } ],
   "llm": "gemini-3.5-flash-lite" }
 ```
 
-- `sources`는 봇이 본 조각이에요. `page`는 **1부터** 세요. 근거를 안 주는 봇이면 빈 목록이어도 돼요.
+- `sources`는 봇이 본 조각이에요. `source`는 `documents.csv`의 `file_name` 그대로, `page`는 **1부터**, `chunk_id`는 `<문서>-p<쪽>-c<순서>`예요 ([AGENTS.md](AGENTS.md) "조각 형식"). 근거를 안 주는 봇이면 빈 목록이어도 돼요.
 - 봇 폴더에는 README를 두고 **LLM · 특징 · 바뀐 점 3줄**과 실행 방법을 적어요.
 - PR마다 GitHub Actions가 `tests/`를 돌려요 (키 없이 문법 · 봇마다 `POST /chat` · 키 유출만 봄).
 
@@ -81,13 +81,13 @@ python common/ingest.py --check    # 다시 만들지 않고 정확도만
 - 임베딩 기본값은 `hf`(`jhgan/ko-sroberta-multitask`, 내 PC에서 무료로 돌아감, 처음에 모델을 한 번 받음)
 - v1 봇끼리 비교하려고 이 로컬 임베딩으로 통일했었어요 (`--embedding openai`는 비교 실험용). 장르별 봇은 봇마다 달라도 돼요
 
-조각마다 붙는 metadata:
+조각마다 붙는 metadata (v1 공통 색인 기준이에요. 장르별 봇은 [AGENTS.md](AGENTS.md) "조각 형식"을 따라요):
 
 | 이름 | 예 | 쓰는 곳 |
 | --- | --- | --- |
 | `chunk_id` | `f08-p4-c2` | 근거 조각 가리키기 (`문서번호-p쪽-c순번`) |
-| `source` | `[별첨] 지방은행의 ....pdf` | 정답의 `target_file_name`과 비교 |
-| `page` | `4` | **1부터**. 정답의 `target_page_no`와 비교, 형광펜 위치 |
+| `source` | `[별첨] 지방은행의 ....pdf` | v1 정답의 `target_file_name`과 비교 (장르별 시험지는 `gold_source`) |
+| `page` | `4` | **1부터**. v1 정답의 `target_page_no`와 비교 (장르별 시험지는 `gold_pages`), 형광펜 위치 |
 | `domain` | `finance` | 분야 구분 |
 
 ### v1-3. v1 봇에서 쓰기
