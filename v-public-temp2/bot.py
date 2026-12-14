@@ -17,6 +17,7 @@ from typing import Literal
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from dotenv import load_dotenv  # noqa: E402
+from langsmith import traceable  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 import config  # noqa: E402
@@ -75,6 +76,11 @@ def format_context(docs: list) -> str:
     )
 
 
+@traceable(
+    name=config.BOT_NAME,
+    tags=[f"bot={config.BOT_NAME}", f"llm={config.LLM_MODEL}"],
+    metadata={"bot": config.BOT_NAME, "llm": config.LLM_MODEL},
+)
 def ask(question: str, session_id: str | None = None) -> dict:
     """session_id는 받기만 하고 쓰지 않는다 (앞말을 기억하지 않는 봇)."""
     docs = search.search(question, k=config.TOP_K)
