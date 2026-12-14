@@ -4,14 +4,15 @@
 
 ## 이 레포는
 
-**MARKER가 검사할 챗봇(v1, v2, …)** 을 두는 곳이에요. 이름 규칙: 챗봇은 **v**1, v2…, MARKER는 **m**1, m2… MARKER 본체는 [marker-agent/marker](https://github.com/marker-agent/marker)에 있어요.
+**MARKER가 검사할 챗봇**을 두는 곳이에요. 새 봇은 장르별로 만들어요. 이름 규칙: 챗봇은 **v**1, v2…, MARKER는 **m**1, m2… MARKER 본체는 [marker-agent/marker](https://github.com/marker-agent/marker)에 있어요.
 
 | 폴더 | 내용 |
 | --- | --- |
-| `common/` | 공통 RAG: 넣기 스크립트(`ingest.py`)와 설정(`rag_common.py`). 바꾸면 팀 전체가 다시 넣어야 해요 |
-| `v1-<GitHub아이디>/` | 각자 만드는 v1 봇 (LangChain 체인 + `POST /chat`) |
-| `experiments/` | 임베딩 · 리랭커 같은 비교 실험 스크립트 (데이터와 결과는 `data/`에, git 제외) |
-| `korag-admin/` | korag 행정 문서 실험 봇 v1 · v2 (m0 수치 확인용 테스트, [README](korag-admin/README.md)) |
+| `v<번호>-<장르>/` | 장르별 봇 (예: `v2-finance/`) |
+| `common/` | 공통 RAG: 넣기 스크립트(`ingest.py`)와 설정(`rag_common.py`). 이걸 쓰는 봇은 바꾸면 다시 넣어야 해요 |
+| `experiments/` | 비교 실험: 임베딩 · 리랭커 · 표 · 이미지 글자 뽑기 (데이터와 결과는 `data/`에, git 제외) |
+| `korag-admin/` | korag 행정 문서 실험 봇 (MARKER 채점기 연습용, [README](korag-admin/README.md)) |
+| `v1-<GitHub아이디>/` | 은퇴한 v1 봇 (저장해 둔 답만 계속 씀) |
 
 ## 규칙
 
@@ -21,7 +22,7 @@
 - 작업은 이슈에서 시작하고 PR 본문에 `Closes #번호`를 적어요.
 - 커밋 메시지는 `종류: 무엇을 했는지` (`feat` `fix` `docs` `refactor` `test` `chore`).
 - **커밋 메시지와 PR 본문에 AI 도구 서명을 넣지 않아요.** (`Co-Authored-By: Claude …`, `🤖 Generated with …` 금지)
-- **PR을 올릴 때마다 Slack 공유 글을 3줄 이내로 같이 써요** (12/10). PR 본문을 길게 옮기지 않아요. AI 도구는 PR을 만든 뒤 아래 모양의 글을 써 주고, Slack에는 사람이 올려요.
+- **PR을 올릴 때마다 Slack 공유 글을 3줄 이내로 같이 써요**. PR 본문을 길게 옮기지 않아요. AI 도구는 PR을 만든 뒤 아래 모양의 글을 써 주고, Slack에는 사람이 올려요.
   - 맨 윗줄에는 아래처럼 레포 · 이름 · PR 링크 · 상태(올림 / 업데이트 / 합침) · 날짜를 적어요 (3줄에 안 들어가요).
     `[bots] 이름 [#51](https://github.com/marker-agent/marker-bots/pull/51) 업데이트 (12/8 오후)`
   1. 무엇을 했는지
@@ -31,7 +32,7 @@
 - PDF · Chroma · 질문 데이터는 커밋하지 않아요 (`data/`, `.chroma/`는 git 제외).
 - PR마다 GitHub Actions(`test`)가 `tests/`를 돌려요 (`pytest -q`, 키 · Chroma 없이 문법 · 봇마다 `POST /chat` · 키 유출만 봄). **통과해야 `dev` · `main`에 합칠 수 있어요.**
 
-## 봇 만드는 규칙 (12/10 회의에서 바뀜)
+## 봇 만드는 규칙
 
 자세한 건 marker 레포 [`docs/team-context.md`](https://github.com/marker-agent/marker/blob/dev/docs/team-context.md) "개발 방식"이 기준이에요. **v1 → v9로 기능을 하나씩 쌓던 계획은 접었어요.**
 
@@ -52,5 +53,5 @@
 
 - `common/`은 모두가 쓰는 공통 설정이에요. 고치는 PR은 팀에 먼저 말하고 리뷰어를 지정해요 (자르기 · 임베딩이 바뀌면 점수를 비교할 수 없어요).
 - 남의 `v1-<아이디>/` 폴더는 고치지 않아요.
-- **W6 중간 평가는 조영동이 만드는 처음 보는 장르**예요 (12/9, 생활법령에서 바꿈). 무슨 장르인지는 미리 알리지 않아요. 최종 봉인 시험은 외계인 이민국 문서로 해요. 그 문서로 답할 봇은 아직 안 정했어요.
-- **법률(law) 문서는 봇에 넣지 않아요** (12/10). MARKER의 기본 RAG로만 써요.
+- **W6 중간 평가는 조영동이 만드는 처음 보는 장르**예요. 무슨 장르인지는 미리 알리지 않아요. 최종 봉인 시험은 외계인 이민국 문서로 해요. 그 문서로 답할 봇은 아직 안 정했어요.
+- **법률(law) 문서는 봇에 넣지 않아요.** MARKER의 기본 RAG로만 써요.
