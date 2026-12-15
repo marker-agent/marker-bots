@@ -73,16 +73,31 @@ class PgStore:
 
     @property
     def conn(self):
-        if self._conn is None or self._conn.closed:  # 오래 켜 둔 화면에서 연결이 끊겼으면 다시 연결
+        if self._conn is None or self._conn.closed:
             self._conn = _connect()
         return self._conn
+
+    def _fetch(self, sql: str, params: tuple) -> list:
+        """읽기 쿼리. 연결이 끊겼으면 (closed는 한 번 실패한 뒤에야 True) 다시 연결해 한 번만 재시도."""
+        import psycopg
+
+        def run():
+            with self.conn.cursor() as cur:
+                cur.execute(sql, params)
+                return cur.fetchall()
+
+        try:
+            return run()
+        except (psycopg.OperationalError, psycopg.InterfaceError):
+            if self._conn is not None:
+                self._conn.close()
+            self._conn = None
+            return run()  # 재시도도 실패하면 오류를 그대로 올림
 
     def all_docs(self) -> list:
         from langchain_core.documents import Document
 
-        with self.conn.cursor() as cur:
-            cur.execute(f"select id, source, page, content, chunk_type from chatbot.chunk where {WHERE} order by id", _key())
-            rows = cur.fetchall()
+        rows = self._fetch(f"select id, source, page, content, chunk_type from chatbot.chunk where {WHERE} order by id", _key())
         return [
             Document(id=i, page_content=content, metadata={
                 "chunk_id": i, "source": source, "page": page, "domain": config.DOMAIN, "ocr": ctype == "그림",
@@ -92,9 +107,8 @@ class PgStore:
 
     def similar_ids(self, query: str, k: int) -> list[str]:
         q = _vec(self.embeddings.embed_query(query))
-        with self.conn.cursor() as cur:
-            cur.execute(f"select id from chatbot.chunk where {WHERE} order by embedding <=> %s::vector limit %s", (*_key(), q, k))
-            return [r[0] for r in cur.fetchall()]
+        rows = self._fetch(f"select id from chatbot.chunk where {WHERE} order by embedding <=> %s::vector limit %s", (*_key(), q, k))
+        return [r[0] for r in rows]
 
     def replace_all(self, docs: list, batch: int = 64) -> None:
         """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음)."""
