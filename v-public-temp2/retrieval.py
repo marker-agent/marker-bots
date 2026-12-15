@@ -1,4 +1,4 @@
-"""계산기 봇 검색: KURE-v1 벡터 + Kiwi BM25 키워드 → RRF → 위 TOP_K개.
+"""계산기 봇 검색: KURE-v1 벡터 + Kiwi BM25 키워드 (Postgres chatbot.chunk) → RRF → 위 TOP_K개.
 
 공공 문서는 "5일 이상" · "200만원 이하"처럼 숫자 · 낱말이 정확히 맞아야 해서 키워드 검색을 같이 쓴다.
 무거운 라이브러리는 쓰는 함수 안에서 불러온다.
@@ -39,35 +39,92 @@ def make_embeddings():
     )
 
 
-def load_store(embeddings=None):
-    from langchain_chroma import Chroma
+def _connect():
+    import os
 
-    return Chroma(
-        collection_name=config.COLLECTION,
-        embedding_function=embeddings or make_embeddings(),
-        persist_directory=str(config.CHROMA_DIR),
-        collection_metadata={"hnsw:space": "cosine"},  # 기본값 L2가 아니라 코사인
-    )
+    import psycopg
+    from dotenv import load_dotenv
+
+    load_dotenv(config.ROOT / ".env")
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL이 없어요. .env에 넣어 주세요.")
+    return psycopg.connect(url, autocommit=True)  # 읽기는 바로 끝내고, 쓰기만 transaction()으로 묶음
+
+
+def _vec(v) -> str:
+    return "[" + ",".join(f"{x:.7g}" for x in v) + "]"
+
+
+# 이 봇의 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 모두 맞는 행
+WHERE = "bot = %s and chunk_version = %s and embed_model = %s"
+
+
+def _key() -> tuple:
+    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL)
+
+
+class PgStore:
+    """chatbot.chunk (Postgres + pgvector)에서 이 봇 조각을 읽고 쓴다. 거리는 코사인(<=>)."""
+
+    def __init__(self, embeddings=None):
+        self.embeddings = embeddings or make_embeddings()
+        self._conn = None
+
+    @property
+    def conn(self):
+        if self._conn is None or self._conn.closed:  # 오래 켜 둔 화면에서 연결이 끊겼으면 다시 연결
+            self._conn = _connect()
+        return self._conn
+
+    def all_docs(self) -> list:
+        from langchain_core.documents import Document
+
+        with self.conn.cursor() as cur:
+            cur.execute(f"select id, source, page, content, chunk_type from chatbot.chunk where {WHERE} order by id", _key())
+            rows = cur.fetchall()
+        return [
+            Document(id=i, page_content=content, metadata={
+                "chunk_id": i, "source": source, "page": page, "domain": config.DOMAIN, "ocr": ctype == "그림",
+            })
+            for i, source, page, content, ctype in rows
+        ]
+
+    def similar_ids(self, query: str, k: int) -> list[str]:
+        q = _vec(self.embeddings.embed_query(query))
+        with self.conn.cursor() as cur:
+            cur.execute(f"select id from chatbot.chunk where {WHERE} order by embedding <=> %s::vector limit %s", (*_key(), q, k))
+            return [r[0] for r in cur.fetchall()]
+
+    def replace_all(self, docs: list, batch: int = 64) -> None:
+        """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음)."""
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute(f"delete from chatbot.chunk where {WHERE}", _key())
+            for s in range(0, len(docs), batch):
+                part = docs[s:s + batch]
+                vecs = self.embeddings.embed_documents([d.page_content for d in part])
+                cur.executemany(
+                    "insert into chatbot.chunk (bot, chunk_version, id, source, page, content, chunk_type, embedding, embed_model)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s::vector, %s)",
+                    [(config.BOT_NAME, config.CHUNK_VERSION, d.id, d.metadata["source"], d.metadata["page"], d.page_content,
+                      "그림" if d.metadata["ocr"] else "문단", _vec(v), config.EMBED_MODEL) for d, v in zip(part, vecs)],
+                )
 
 
 class HybridSearch:
     def __init__(self, store=None):
-        from langchain_core.documents import Document
         from rank_bm25 import BM25Okapi
 
-        self.store = store or load_store()
-        got = self.store.get(include=["documents", "metadatas"])
-        if not got["ids"]:
+        self.store = store or PgStore()
+        docs = self.store.all_docs()
+        if not docs:
             raise RuntimeError(f"색인이 비어 있어요. 먼저 `python {config.BOT_NAME}/ingest.py`를 돌려 주세요.")
-        self.docs = {
-            i: Document(id=i, page_content=text, metadata=meta)
-            for i, text, meta in zip(got["ids"], got["documents"], got["metadatas"])
-        }
+        self.docs = {d.id: d for d in docs}
         self.ids = list(self.docs)
         self.bm25 = BM25Okapi([tokenize(self.docs[i].page_content) for i in self.ids])
 
     def vector_ids(self, question: str, n: int = config.CANDIDATES) -> list[str]:
-        return [d.id for d in self.store.similarity_search(question, k=n)]
+        return self.store.similar_ids(question, n)
 
     def bm25_ids(self, question: str, n: int = config.CANDIDATES) -> list[str]:
         scores = self.bm25.get_scores(tokenize(question))

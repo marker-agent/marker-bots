@@ -1,7 +1,7 @@
-"""공공 봇 색인: 공공 PDF → 머리말 · 꼬리말 지우기 → (글자 적은 쪽만 OCR) → 800/100 → 앞에 [문서 제목] → KURE-v1 → Chroma.
+"""공공 봇 색인: 공공 PDF → 머리말 · 꼬리말 지우기 → (글자 적은 쪽만 OCR) → 800/100 → 앞에 [문서 제목] → KURE-v1 → Postgres chatbot.chunk.
 
 실행 (레포 맨 위에서):
-    python v-public-temp1/ingest.py          # 처음부터 다시 만든다 (이 봇 컬렉션만)
+    python v-public-temp1/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
 문서는 먼저 받아 두기:
     hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
 """
@@ -91,16 +91,12 @@ def build_chunks() -> list:
 
 
 def main() -> None:
-    from retrieval import load_store
+    from retrieval import PgStore
 
     chunks = build_chunks()
-    store = load_store()
-    store.reset_collection()  # 이 봇 컬렉션만 지우고 다시
-    for i in range(0, len(chunks), 64):
-        batch = chunks[i:i + 64]
-        store.add_documents(batch, ids=[d.id for d in batch])
+    PgStore().replace_all(chunks)  # 이 봇 조각만 지우고 다시
     ocr_n = sum(d.metadata["ocr"] for d in chunks)
-    print(f"완료: {len(chunks)}조각 (OCR {ocr_n}) → {config.CHROMA_DIR} / {config.COLLECTION}")
+    print(f"완료: {len(chunks)}조각 (OCR {ocr_n}) → chatbot.chunk (bot={config.BOT_NAME}, chunk_version={config.CHUNK_VERSION})")
 
 
 if __name__ == "__main__":
