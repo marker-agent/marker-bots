@@ -1,7 +1,7 @@
-"""계산기 봇 색인: 공공 PDF → (글자 적은 쪽만 OCR) → 머리말 · 꼬리말 지우기 → 800/100 → KURE-v1 → Postgres chatbot.chunk.
+"""공공 봇 색인: 공공 PDF → 머리말 · 꼬리말 지우기 → (글자 적은 쪽만 OCR) → 800/100 → 앞에 [문서 제목] → KURE-v1 → Postgres chatbot.chunk.
 
 실행 (레포 맨 위에서):
-    python v-public-temp2/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
+    python v-public-01/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
 문서는 먼저 받아 두기:
     hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402
-from textprep import chunk_id, norm, ocr_new_lines, repeated_lines, strip_lines  # noqa: E402
+from textprep import chunk_id, norm, ocr_new_lines, repeated_lines, strip_lines, with_title  # noqa: E402
 
 _ocr = None
 
@@ -82,7 +82,7 @@ def build_chunks() -> list:
                         continue
                     seen.add(norm(piece))
                     cid = chunk_id(pdf.name, p["page"], seq, ocr=is_ocr)
-                    chunks.append(Document(id=cid, page_content=piece, metadata={
+                    chunks.append(Document(id=cid, page_content=with_title(pdf.name, piece), metadata={
                         "chunk_id": cid, "source": pdf.name, "page": p["page"],
                         "domain": config.DOMAIN, "ocr": is_ocr,
                     }))

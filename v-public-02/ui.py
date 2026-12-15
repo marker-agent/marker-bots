@@ -1,6 +1,6 @@
 """계산기 봇 확인 화면 (개발용): 질문 → 답 · 뽑은 숫자 · 근거 5개.
 
-실행 (레포 맨 위에서): streamlit run v-public-temp2/ui.py
+실행 (레포 맨 위에서): streamlit run v-public-02/ui.py
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="계산기 봇 (v-public-temp2)", layout="wide")
+st.set_page_config(page_title="계산기 봇 (v-public-02)", layout="wide")
 
 
 @st.cache_resource

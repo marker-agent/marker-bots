@@ -7,9 +7,9 @@
 - 예/아니요 맞음: 정답이 네/아니요로 시작하면 같은지 (틀린 전제 포함)
 
 실행 (레포 맨 위에서, LLM을 문항당 2번 부름):
-    python v-public-temp1/check.py --limit 5
-    python v-public-temp1/check.py               # 40문항 전부 (LLM 80번)
-결과는 data/check/v-public-temp1-<시각>.jsonl (git 제외)
+    python v-public-01/check.py --limit 5
+    python v-public-01/check.py               # 40문항 전부 (LLM 80번)
+결과는 data/check/v-public-01-<시각>.jsonl (git 제외)
 """
 
 from __future__ import annotations
