@@ -9,7 +9,7 @@ v1-woong3e에 **키워드 검색(Kiwi 형태소 분석 + BM25)** 하나를 더�
 | 키워드 검색 | `kiwipiepy`로 형태소를 나누고 명사(NNG · NNP · NR) · 동사(VV · VA) · 숫자(SN) · 영문(SL)만 남겨 `rank-bm25`(BM25Okapi) | **새로 더함** |
 | 합치기 | 벡터 위 20개 + BM25 위 20개 → RRF (`1/(60+순위)` 더하기) | **새로 더함** |
 | LLM에 넘기는 조각 | 1개 | 같음 |
-| 모델 | `gemini-3.5-flash-lite`, temperature 0 | 같음 (12/9 결정 marker #111: 모든 버전 · 모든 봇 같은 LLM). 곁가지 실험으로 `V2_LLM=gemma`면 `gemma4:e2b`(Ollama) |
+| 모델 | `gemini-3.5-flash-lite`, temperature 0 | 같음 (v1과 전후 비교라 LLM은 바꾸지 않음. 팀 규칙은 12/10부터 **봇마다 다른 LLM**). 곁가지 실험으로 `V2_LLM=gemma`면 `gemma4:e2b`(Ollama) |
 | 프롬프트 | "다음 자료를 보고 질문에 답해" (추가 규칙 없음) | 같음 |
 
 설정은 `bot.py` · `retrieval.py` 맨 위 변수에 있어요.
