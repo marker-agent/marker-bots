@@ -6,7 +6,7 @@
 
 | 폴더 | 내용 |
 | --- | --- |
-| `v<번호>-<장르>/` | 장르별 봇 (예: `v2-finance/`) |
+| `v-<장르>-<번호>/` | 장르별 봇 (예: `v-public-01/`). `v2-finance/`는 예전 이름 |
 | `common/` | 공통 RAG 넣기 스크립트 · 설정 (v1 봇이 쓰던 Chroma) |
 | `experiments/` | 비교 실험: 임베딩 · 리랭커(`frony`, `korag`), 표 · 이미지 글자 뽑기(`ocr`). 데이터와 결과는 `data/`에 (git 제외) |
 | `korag-admin/` | korag 행정 문서 실험 봇 (MARKER 채점기 연습용, [README](korag-admin/README.md)) |

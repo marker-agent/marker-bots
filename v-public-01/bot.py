@@ -1,4 +1,4 @@
-"""공공 봇 (v-public-temp1): 민원인 질문에 공공 문서로 답한다. LangGraph.
+"""공공 봇 (v-public-01): 민원인 질문에 공공 문서로 답한다. LangGraph.
 
 흐름 (질문당 LLM 2번):
     검색어 만들기 (LLM) → 검색 (KURE + BM25 → 리랭커 → 5개) → 답하기 (LLM)
@@ -8,8 +8,8 @@
 - 앞 대화 기억: MemorySaver. 같은 session_id로 물으면 이어서 답한다.
 
 혼자 돌려 보기 (레포 맨 위에서, .env에 GOOGLE_API_KEY, 먼저 ingest.py):
-    python v-public-temp1/bot.py "학교 근처에서 굴착기로 공사하려는데 신고해야 하나요?"
-    python v-public-temp1/bot.py --graph      # 노드 구조 (Mermaid)
+    python v-public-01/bot.py "학교 근처에서 굴착기로 공사하려는데 신고해야 하나요?"
+    python v-public-01/bot.py --graph      # 노드 구조 (Mermaid)
 """
 
 from __future__ import annotations

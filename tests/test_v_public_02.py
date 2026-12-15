@@ -1,4 +1,4 @@
-"""계산기 봇 (v-public-temp2) 검사. 키 · Chroma · 봇 라이브러리 없이 계산 · 답 모양 · 글 다듬기만 본다."""
+"""계산기 봇 (v-public-02) 검사. 키 · Chroma · 봇 라이브러리 없이 계산 · 답 모양 · 글 다듬기만 본다."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import importlib.util
 import re
 from pathlib import Path
 
-BOT = Path(__file__).resolve().parents[1] / "v-public-temp2"
+BOT = Path(__file__).resolve().parents[1] / "v-public-02"
 
 
 def load(name: str):
-    spec = importlib.util.spec_from_file_location(f"v_public_temp2_{name}", BOT / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"v_public_02_{name}", BOT / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
