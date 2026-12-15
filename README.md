@@ -16,6 +16,7 @@
 
 1. 레포 받기: `git clone https://github.com/marker-agent/marker-bots.git`
 2. 키는 각자 만들어 `.env`에만 넣어요. `.env.example`을 `.env`로 복사한 뒤 봇이 쓰는 키를 채워요 (예: Gemini는 [Google AI Studio](https://aistudio.google.com/apikey)에서 만들어 `GOOGLE_API_KEY=`). `.env`는 커밋하지 않아요.
+   - LangSmith 기록(`LANGSMITH_TRACING=true`)을 켜면 질문 · 검색 조각 · 답이 LangSmith로 올라가요. 봉인 시험 채점 때는 `LANGSMITH_TRACING=false`로 꺼요.
 3. 문서는 GitHub에 없어요. 팀 HF 조직(`marker-agent`, 비공개)에 들어와 있어야 받을 수 있어요.
    ```bash
    pip install -U "huggingface_hub[cli]"

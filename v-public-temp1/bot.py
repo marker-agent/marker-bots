@@ -165,7 +165,13 @@ def ask(question: str, session_id: str | None = None) -> dict:
     thread = session_id or uuid.uuid4().hex
     out = app.invoke(
         {"question": question, "messages": [HumanMessage(question)]},
-        config={"configurable": {"thread_id": thread}},
+        config={
+            "configurable": {"thread_id": thread},
+            # LangSmith: 봇 이름 · LLM으로 거르고, 같은 대화는 thread_id로 묶어 보기
+            "run_name": config.BOT_NAME,
+            "tags": [f"bot={config.BOT_NAME}", f"llm={config.LLM_MODEL}"],
+            "metadata": {"bot": config.BOT_NAME, "llm": config.LLM_MODEL, "thread_id": thread},
+        },
     )
     reply, hits = out["reply"], out["hits"]
     cited = set(reply["cites"])
