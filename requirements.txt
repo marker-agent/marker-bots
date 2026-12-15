@@ -1,6 +1,7 @@
 langchain-community
 langchain-text-splitters
 langchain-chroma
+psycopg[binary]   # 봇 조각 저장소: 팀 Postgres chatbot.chunk (pgvector)
 langchain-huggingface
 sentence-transformers
 langchain-google-genai

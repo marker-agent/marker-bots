@@ -18,8 +18,8 @@ EXAM = ROOT / "data" / "hf" / "marker-exam-tuning" / "week1" / "public.jsonl"
 OCR_CACHE = ROOT / "data" / "ocr-cache" / "dec2026-public"
 
 # ── 색인 ──
-CHROMA_DIR = ROOT / ".chroma" / "dec2026-public-calc-kure"
-COLLECTION = "dec2026-public-calc-kure"
+# 조각은 Postgres chatbot.chunk에 (bot = BOT_NAME). 자르기 · 글 다듬기를 바꾸면 버전을 올린다
+CHUNK_VERSION = 1
 EMBED_MODEL = "nlpai-lab/KURE-v1"
 CHUNK_SIZE = 800  # 숫자 · 항목 이름 · 단위가 한 조각에 같이 들어가게
 CHUNK_OVERLAP = 100

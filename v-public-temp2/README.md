@@ -18,7 +18,7 @@ flowchart TD
         H --> O{글자 100자 미만?}
         O -- 예 13쪽 --> OCR[RapidOCR 한국어<br/>이미 읽힌 줄은 빼기] --> C
         O -- 아니요 --> C[800자 · 겹침 100 자르기<br/>똑같은 조각은 하나만]
-        C --> E[KURE-v1 임베딩] --> DB[(Chroma<br/>758조각)]
+        C --> E[KURE-v1 임베딩] --> DB[(Postgres chatbot.chunk<br/>758조각)]
     end
 
     subgraph 질문["질문마다 (bot.py)"]
@@ -47,12 +47,12 @@ flowchart TD
 | 다듬기 | 쪽 절반 이상에 나오는 줄(머리말 · 꼬리말) 지우기, 똑같은 조각 하나만 |
 | 자르기 | 800자 · 겹침 100, 쪽 안에서만 |
 | 조각 번호 | `pub08-p23-c1` (문서-쪽-순서) |
-| 임베딩 | `nlpai-lab/KURE-v1` (정규화, Chroma 코사인) |
+| 임베딩 | `nlpai-lab/KURE-v1` (정규화, 코사인) |
 | 검색 | 벡터 위 20 + Kiwi BM25 위 20 → RRF → 위 5개 ([1]~[5]) |
 | LLM | `gemini-3.5-flash-lite`, JSON 출력 (temperature는 이 모델이 무시해서 안 넣음) |
 | 계산 | `calc.py` (growth · diff · ratio · sum). 단위가 다르면 거절. 공공 튜닝 시험지에는 계산 문항이 없어서 거의 `op=none` |
 | 대화 기억 | 없음 (`session_id`는 받기만). MARKER m2(1턴)에서 바로 채점돼요 |
-| 색인 위치 | `.chroma/dec2026-public-calc-kure/` (각자 PC) |
+| 색인 위치 | 팀 Postgres `chatbot.chunk` (`bot = 'v-public-temp2'`, `chunk_version = 1`). `.env`에 `DATABASE_URL` 필요 |
 
 ## 실험 손잡이: `TERSE` 하나만
 | run | TERSE | 답 모양 |
@@ -80,7 +80,7 @@ cd v-public-temp2 && uvicorn app:app --port 8012   # POST /chat
 | --- | --- |
 | `config.py` | 설정 한곳에 |
 | `textprep.py` | 머리말 지우기 · 조각 번호 · RRF (기본 파이썬만) |
-| `ingest.py` | PDF → OCR(일부) → 자르기 → Chroma |
+| `ingest.py` | PDF → OCR(일부) → 자르기 → Postgres `chatbot.chunk` |
 | `retrieval.py` | 벡터 + BM25 → RRF |
 | `calc.py` | 계산 · 답 한 줄 · 거절 문장 (기본 파이썬만) |
 | `bot.py` | 검색 → 뽑기(JSON) → 계산 · 답 |

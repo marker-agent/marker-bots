@@ -18,7 +18,7 @@
 | --- | --- |
 | 문서 | HF `marker-agent/marker-rag-dec2026-public` (10개 PDF) |
 | 자르기 | 800자 · 겹침 100, 머리말 · 꼬리말 지움, 글자 적은 쪽만 OCR, **조각 앞에 `[문서 제목]`** |
-| 임베딩 | `nlpai-lab/KURE-v1` (Chroma, 코사인) |
+| 임베딩 | `nlpai-lab/KURE-v1` (코사인) |
 | 검색 | KURE 20 + BM25(Kiwi) 20 → RRF → 후보 20 |
 | 리랭커 | `dragonkue/bge-reranker-v2-m3-ko` → 5개 (`experiments/korag` 행정 82문항 1위) |
 | LLM | `gemini-3.5-flash-lite`, 질문당 2번 (검색어 만들기 + 답) |
@@ -57,7 +57,7 @@ python v-public-temp1/check.py --limit 5        # 튜닝 시험지로 동작 확
 | --- | --- |
 | `config.py` | 설정 |
 | `textprep.py` | 글 다듬기 · 조각 번호 · 문서 제목 · RRF (키 없이 테스트) |
-| `ingest.py` | PDF → 조각 → Chroma |
+| `ingest.py` | PDF → 조각 → Postgres `chatbot.chunk` |
 | `retrieval.py` | 하이브리드 검색 + 리랭커 |
 | `answer.py` | 답 모양 만들기 (근거 번호 · 거절 문장) |
 | `bot.py` | LangGraph 그래프 + `ask()` |
@@ -65,4 +65,4 @@ python v-public-temp1/check.py --limit 5        # 튜닝 시험지로 동작 확
 | `ui.py` | Streamlit 확인 화면 |
 | `check.py` | 튜닝 시험지 동작 확인 (LLM 없는 지표) |
 
-저장소는 우선 Chroma예요. 나중에 팀 PostgreSQL(`chatbot.chunk`)로 옮겨요.
+조각은 팀 Postgres `chatbot.chunk`에 있어요 (`bot = 'v-public-temp1'`, `chunk_version = 1`). `.env`에 `DATABASE_URL`이 있어야 해요. 이미 넣어 둔 조각이 있어서 `ingest.py`는 자르기를 바꿀 때만 다시 돌려요.
