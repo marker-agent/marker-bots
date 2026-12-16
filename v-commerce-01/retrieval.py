@@ -1,0 +1,93 @@
+"""커머스 봇 조각 저장소: KURE-v1 벡터 → Postgres chatbot.chunk (pgvector, 코사인).
+
+색인(ingest.py)과 확인(check.py)에 쓴다. 답하는 검색 방식은 봇을 만들 때 정한다.
+무거운 라이브러리는 쓰는 함수 안에서 불러온다.
+"""
+
+from __future__ import annotations
+
+import config
+
+
+def device() -> str:
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+
+
+def make_embeddings():
+    """KURE-v1 (1024차원, 길이 맞춤 켬)."""
+    from langchain_huggingface import HuggingFaceEmbeddings
+
+    return HuggingFaceEmbeddings(
+        model_name=config.EMBED_MODEL,
+        model_kwargs={"device": device()},
+        encode_kwargs={"normalize_embeddings": True},
+    )
+
+
+def _connect():
+    import os
+
+    import psycopg
+    from dotenv import load_dotenv
+
+    load_dotenv(config.ROOT / ".env")
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL이 없어요. .env에 넣어 주세요.")
+    return psycopg.connect(url, autocommit=True)
+
+
+def _vec(v) -> str:
+    return "[" + ",".join(f"{x:.7g}" for x in v) + "]"
+
+
+# 이 봇의 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 모두 맞는 행
+WHERE = "bot = %s and chunk_version = %s and embed_model = %s"
+
+
+def _key() -> tuple:
+    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL)
+
+
+class PgStore:
+    """chatbot.chunk에서 이 봇 조각을 읽고 쓴다."""
+
+    def __init__(self, embeddings=None):
+        self.embeddings = embeddings or make_embeddings()
+        self.conn = _connect()
+
+    def count(self) -> int:
+        with self.conn.cursor() as cur:
+            cur.execute(f"select count(*) from chatbot.chunk where {WHERE}", _key())
+            return cur.fetchone()[0]
+
+    def similar(self, query: str, k: int) -> list[tuple[str, str, int]]:
+        """(id, source, page) 위 k개."""
+        q = _vec(self.embeddings.embed_query(query))
+        with self.conn.cursor() as cur:
+            cur.execute(f"select id, source, page from chatbot.chunk where {WHERE} order by embedding <=> %s::vector limit %s",
+                        (*_key(), q, k))
+            return cur.fetchall()
+
+    def search(self, query: str, k: int) -> list[dict]:
+        """봇 답에 쓸 조각 위 k개: {chunk_id, source, page, text, distance(코사인 거리, 작을수록 비슷)}."""
+        q = _vec(self.embeddings.embed_query(query))
+        with self.conn.cursor() as cur:
+            cur.execute(f"select id, source, page, content, embedding <=> %s::vector as d from chatbot.chunk where {WHERE}"
+                        " order by d limit %s", (q, *_key(), k))
+            rows = cur.fetchall()
+        return [{"chunk_id": i, "source": s, "page": p, "text": t, "distance": float(d)} for i, s, p, t, d in rows]
+
+    def replace_all(self, docs: list[dict], vecs: list[list[float]], batch: int = 200) -> None:
+        """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음). 벡터는 미리 계산해서 받는다."""
+        assert len(docs) == len(vecs)
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute(f"delete from chatbot.chunk where {WHERE}", _key())
+            rows = [(config.BOT_NAME, config.CHUNK_VERSION, d["chunk_id"], d["source"], d["page"], d["content"],
+                     "문단", _vec(v), config.EMBED_MODEL) for d, v in zip(docs, vecs)]
+            for s in range(0, len(rows), batch):
+                cur.executemany(
+                    "insert into chatbot.chunk (bot, chunk_version, id, source, page, content, chunk_type, embedding, embed_model)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s::vector, %s)", rows[s:s + batch])
