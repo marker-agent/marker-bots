@@ -1,0 +1,7 @@
+# 교육 봇 (v-education-01) 전용. 공용 requirements.txt를 먼저 깐 뒤:
+#   pip install -r v-education-01/requirements.txt
+langchain-openai  # 답 쓰기 (gpt-4o-mini). 요약(gemma4:e2b)은 공용의 langchain-ollama
+rapidocr       # 글자가 거의 없는 쪽만 로컬 OCR (PP-OCRv5 mobile 한국어 모델은 처음 실행 때 받아요)
+onnxruntime    # rapidocr가 모델을 돌릴 때 필요
+pypdfium2      # OCR할 쪽을 그림으로 바꾸기
+streamlit      # ui.py 확인 화면
