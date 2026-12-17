@@ -1,4 +1,4 @@
-"""교육 봇 (v-education-01, "수다쟁이"): 교육 문서로 길고 자세하게 답한다. LangGraph Map-Reduce.
+"""교육 봇 (v-verbose-01, "수다쟁이"): 교육 문서로 길고 자세하게 답한다. LangGraph Map-Reduce.
 
 흐름 (질문당 유료 LLM 1번):
     검색 (KURE 벡터만, 12개) → 요약 ×12 (조각마다 따로, 로컬 gemma4:e2b, Send로 나눔) → 답 쓰기 (gpt-4o-mini)
@@ -10,8 +10,8 @@
 일부러 틀리게 (config.py 맨 위): 요약에서 원문에 없는 말이 섞이고, 닮은 문서(초 · 중 · 고)의 근거가 섞인다.
 
 혼자 돌려 보기 (레포 맨 위에서, .env에 OPENAI_API_KEY, Ollama에 gemma4:e2b, 먼저 ingest.py):
-    python v-education-01/bot.py "중학교 생활기록부에 교내 대회 수상 경력을 적을 수 있나요?"
-    python v-education-01/bot.py --graph      # 노드 구조 (Mermaid)
+    python v-verbose-01/bot.py "중학교 생활기록부에 교내 대회 수상 경력을 적을 수 있나요?"
+    python v-verbose-01/bot.py --graph      # 노드 구조 (Mermaid)
 """
 
 from __future__ import annotations

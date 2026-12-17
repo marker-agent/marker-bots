@@ -1,4 +1,6 @@
-# 공공 봇 (v-public-01)
+# 모범생 봇 (v-supreme-01, 예전 이름 v-public-01)
+
+> 일부러 망가뜨리지 않은 **모범생 기준** 봇이에요. 특징 **7 (앞 대화 기억)** 을 시험해요. 문서는 지금 공공 장르를 써요.
 
 민원인의 일상어 질문에 공공 안내 문서로 답하는 봇이에요.
 
@@ -35,20 +37,20 @@ flowchart TD
     A -->|not_found| NF[모른다고 하기]
 ```
 
-`python v-public-01/bot.py --graph`로 LangGraph가 만든 그림(Mermaid)을 볼 수 있어요.
+`python v-supreme-01/bot.py --graph`로 LangGraph가 만든 그림(Mermaid)을 볼 수 있어요.
 
 ## 실행
 
 레포 맨 위에서 (`.env`에 `GOOGLE_API_KEY`):
 
 ```bash
-pip install -r requirements.txt -r v-public-01/requirements.txt
+pip install -r requirements.txt -r v-supreme-01/requirements.txt
 hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
-python v-public-01/ingest.py                 # 색인
-python v-public-01/bot.py "우유팩은 종이랑 같이 버리면 되나요?"
-streamlit run v-public-01/ui.py              # 확인 화면
-cd v-public-01 && uvicorn app:app --port 8011  # POST /chat
-python v-public-01/check.py --limit 5        # 튜닝 시험지로 동작 확인
+python v-supreme-01/ingest.py                 # 색인
+python v-supreme-01/bot.py "우유팩은 종이랑 같이 버리면 되나요?"
+streamlit run v-supreme-01/ui.py              # 확인 화면
+cd v-supreme-01 && uvicorn app:app --port 8011  # POST /chat
+python v-supreme-01/check.py --limit 5        # 튜닝 시험지로 동작 확인
 ```
 
 ## 파일
@@ -65,4 +67,4 @@ python v-public-01/check.py --limit 5        # 튜닝 시험지로 동작 확인
 | `ui.py` | Streamlit 확인 화면 |
 | `check.py` | 튜닝 시험지 동작 확인 (LLM 없는 지표) |
 
-조각은 팀 Postgres `chatbot.chunk`에 있어요 (`bot = 'v-public-01'`, `chunk_version = 1`). `.env`에 `DATABASE_URL`이 있어야 해요. 이미 넣어 둔 조각이 있어서 `ingest.py`는 자르기를 바꿀 때만 다시 돌려요.
+조각은 팀 Postgres `chatbot.chunk`에 있어요 (`bot = 'v-supreme-01'`, `chunk_version = 1`). `.env`에 `DATABASE_URL`이 있어야 해요. 이미 넣어 둔 조각이 있어서 `ingest.py`는 자르기를 바꿀 때만 다시 돌려요.

@@ -1,4 +1,4 @@
-"""교육 봇 (v-education-01) 검사. 키 · DB 없이 근거 번호 정리 · 청크 형식 · 그래프 모양만 본다."""
+"""교육 봇 (v-verbose-01) 검사. 키 · DB 없이 근거 번호 정리 · 청크 형식 · 그래프 모양만 본다."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-BOT = Path(__file__).resolve().parents[1] / "v-education-01"
+BOT = Path(__file__).resolve().parents[1] / "v-verbose-01"
 
 
 def load(name: str):
-    spec = importlib.util.spec_from_file_location(f"v_education_01_{name}", BOT / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"v_verbose_01_{name}", BOT / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod  # LangGraph가 State 타입 힌트를 읽을 때 필요
     spec.loader.exec_module(mod)

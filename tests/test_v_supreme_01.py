@@ -1,4 +1,4 @@
-"""공공 봇 (v-public-01) 검사. 키 · Chroma 없이 답 모양 · 글 다듬기 · 그래프 모양만 본다."""
+"""공공 봇 (v-supreme-01) 검사. 키 · Chroma 없이 답 모양 · 글 다듬기 · 그래프 모양만 본다."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-BOT = Path(__file__).resolve().parents[1] / "v-public-01"
+BOT = Path(__file__).resolve().parents[1] / "v-supreme-01"
 
 
 def load(name: str):
-    spec = importlib.util.spec_from_file_location(f"v_public_01_{name}", BOT / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"v_supreme_01_{name}", BOT / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod  # LangGraph가 State 타입 힌트를 읽을 때 필요
     spec.loader.exec_module(mod)

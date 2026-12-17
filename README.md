@@ -2,11 +2,11 @@
 
 [MARKER](https://github.com/marker-agent/marker)가 질문을 던지고 채점할 **평가 대상 챗봇**을 모아 두는 레포예요.
 
-새 봇은 **장르별(금융 · 커머스 · 교육 · 공공)**로 만들고, 봇마다 일부러 다르게 만들어요. 규칙은 [AGENTS.md](AGENTS.md) "봇 만드는 규칙"을 보세요.
+새 봇은 **일부러 틀리게 만든 기능별**로 만들고, 봇마다 일부러 다르게 만들어요. 규칙은 [AGENTS.md](AGENTS.md) "봇 만드는 규칙"을 보세요.
 
 | 폴더 | 내용 |
 | --- | --- |
-| `v-<장르>-<번호>/` | 장르별 봇 (예: `v-public-01/`). `v2-finance/`는 예전 이름 |
+| `v-<기능>-<번호>/` | 일부러 틀리게 만든 기능별 봇 (예: `v-numeric-01/`). `v2-finance/`는 예전 이름 |
 | `common/` | 공통 RAG 넣기 스크립트 · 설정 (v1 봇이 쓰던 Chroma) |
 | `experiments/` | 비교 실험: 임베딩 · 리랭커(`frony`, `korag`), 표 · 이미지 글자 뽑기(`ocr`). 데이터와 결과는 `data/`에 (git 제외) |
 | `korag-admin/` | korag 행정 문서 실험 봇 (MARKER 채점기 연습용, [README](korag-admin/README.md)) |

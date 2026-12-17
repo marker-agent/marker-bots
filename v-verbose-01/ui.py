@@ -1,6 +1,6 @@
 """교육 봇 확인 화면 (개발용): 질문 → 답 · 근거 번호 · 조각 12개의 유사도와 map 요약.
 
-실행 (레포 맨 위에서): streamlit run v-education-01/ui.py
+실행 (레포 맨 위에서): streamlit run v-verbose-01/ui.py
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="교육 봇 (v-education-01)", layout="wide")
+st.set_page_config(page_title="교육 봇 (v-verbose-01)", layout="wide")
 
 
 @st.cache_resource
