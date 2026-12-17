@@ -72,14 +72,16 @@ class PgStore:
             return cur.fetchall()
 
     def search(self, query: str, k: int) -> list[dict]:
-        """봇 답에 쓸 조각 위 k개: {chunk_id, source, page, chunk_type, text, distance(코사인 거리, 작을수록 비슷)}."""
+        """봇 답에 쓸 조각 위 k개: {chunk_id, source, page, chunk_type, text, similarity}.
+
+        similarity는 코사인 유사도 (1 - 코사인 거리, 클수록 질문과 가까움). v-verbose-01 search와 같은 기준."""
         q = _vec(self.embeddings.embed_query(query))
         with self.conn.cursor() as cur:
-            cur.execute(f"select id, source, page, chunk_type, content, embedding <=> %s::vector as d from chatbot.chunk where {WHERE}"
-                        " order by d limit %s", (q, *_key(), k))
+            cur.execute(f"select id, source, page, chunk_type, content, 1 - (embedding <=> %s::vector) as sim from chatbot.chunk where {WHERE}"
+                        " order by embedding <=> %s::vector limit %s", (q, *_key(), q, k))
             rows = cur.fetchall()
-        return [{"chunk_id": i, "source": s, "page": p, "chunk_type": ct, "text": t, "distance": float(d)}
-                for i, s, p, ct, t, d in rows]
+        return [{"chunk_id": i, "source": s, "page": p, "chunk_type": ct, "text": t, "similarity": float(sim)}
+                for i, s, p, ct, t, sim in rows]
 
     def replace_all(self, docs: list[dict], vecs: list[list[float]], batch: int = 200) -> None:
         """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음). 벡터는 미리 계산해서 받는다."""

@@ -6,11 +6,11 @@
   목차 점선 · 빈 칸 줄바꿈은 지운다. 순서는 쪽마다 글 조각 다음에 표 조각.
 - 문서 제목은 붙이지 않는다. OCR은 안 한다 (글자 100자 미만 쪽 24개 중 14개가 표지, 시험지 정답 쪽과 안 겹침).
 - documents.csv의 rag_exclude_pages는 색인하지 않는다 (커머스는 지금 없음).
-- 똑같은 조각은 같은 문서 안에서만 하나로 줄인다.
+- 똑같은 조각은 같은 쪽 안에서만 하나로 줄인다 (채점은 (source, page)로 맞춰서, 다른 쪽에 같은 글이 있어도 그 쪽 조각을 남긴다).
 
 실행 (레포 맨 위에서):
-    python v-commerce-01/ingest.py            # 처음부터 다시 만든다 (이 봇 · 이 chunk_version 조각만). 임베딩은 캐시해서 멈춰도 이어서 함
-    python v-commerce-01/ingest.py --dry-run  # DB에 안 넣고 조각만 data/chunks/v-commerce-01.jsonl로
+    python v-table-01/ingest.py            # 처음부터 다시 만든다 (이 봇 · 이 chunk_version 조각만). 임베딩은 캐시해서 멈춰도 이어서 함
+    python v-table-01/ingest.py --dry-run  # DB에 안 넣고 조각만 data/chunks/v-table-01.jsonl로
 문서는 먼저 받아 두기:
     hf download marker-agent/marker-rag-dec2026-commerce --repo-type dataset --local-dir data/hf/marker-rag-dec2026-commerce
 """
@@ -70,9 +70,9 @@ def build_chunks() -> list[dict]:
     for row in documents():
         pdf = config.PDF_DIR / row["file_name"]
         skip = exclude_pages(row.get("rag_exclude_pages", ""))
-        seen: set[str] = set()
         n_table = 0
         for p in read_pdf(pdf, skip):
+            seen: set[str] = set()  # 쪽 안에서만 중복 줄이기
             pieces = [(s, "문단") for s in splitter.split_text(p["text"]) if norm(s)]
             pieces += [(s, "표") for md in p["tables"] for s in split_table(md, config.CHUNK_SIZE) if norm(s)]
             seq = 0

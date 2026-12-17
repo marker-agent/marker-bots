@@ -66,21 +66,30 @@ def split_table(md: str, size: int) -> list[str]:
     """마크다운 표를 size자 안쪽 조각으로. 행 중간에서 자르지 않고, 조각마다 머리 두 줄(머리 행 + |---|)을 붙인다.
 
     한 행이 혼자 size를 넘으면 그 행은 그대로 한 조각 (자르면 칸 짝이 깨짐).
-    머리 행이 size의 1/4보다 길면 (표 제목 · 목차가 머리로 잡힌 것) 첫 조각에만 둔다.
+    머리 행이 size의 1/4보다 길면 (표 제목 · 목차가 머리로 잡힌 것) 제목은 첫 조각의 표 위 글 줄로 빼고,
+    머리 행은 칸 수만 맞춘 빈 행(| | |)으로 둔다. 그래야 모든 조각이 마크다운 표로 읽힌다.
     """
     lines = [line for line in md.strip().splitlines() if line.strip()]
     if len("\n".join(lines)) <= size or len(lines) <= 3:
         return ["\n".join(lines)] if lines else []
     head, rows = lines[:2], lines[2:]
+    title = ""
     if len(head[0]) > size // 4:
-        rows, head = [head[0]] + rows, [head[1]]
+        cells = [c.replace("<br>", " ").strip() for c in head[0].strip("|").split("|")]
+        title = " ".join(c for c in cells if c)
+        head = ["|" + " |" * head[1].count("---"), head[1]]
     out: list[str] = []
     cur: list[str] = []
+
+    def piece(body: list[str]) -> str:
+        pre = [title] if title and not out else []
+        return "\n".join(pre + head + body)
+
     for row in rows:
-        if cur and len("\n".join(head + cur + [row])) > size:
-            out.append("\n".join(head + cur))
+        if cur and len(piece(cur + [row])) > size:
+            out.append(piece(cur))
             cur = []
         cur.append(row)
     if cur:
-        out.append("\n".join(head + cur))
+        out.append(piece(cur))
     return out

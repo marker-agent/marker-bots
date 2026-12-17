@@ -1,4 +1,4 @@
-"""커머스 문서 색인 (v-commerce-01용) 설정을 한곳에.
+"""표 봇 (v-table-01, 예전 이름 v-commerce-01) 문서 색인 설정을 한곳에. 문서는 커머스 장르.
 
 색인만 여기서 한다 (문서 RAG 담당). 답하는 봇(LLM · API · 화면)은 봇 담당이 이 폴더에 만든다.
 표는 PyMuPDF로 찾아 따로 조각으로 떼고 chatbot.chunk.chunk_type = '표'로 표시한다.
@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-commerce-01"
+BOT_NAME = "v-table-01"
 DOMAIN = "commerce"
 
 # ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──

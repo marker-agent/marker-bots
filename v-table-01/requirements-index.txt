@@ -1,0 +1,4 @@
+# v-table-01 색인 전용 (python v-table-01/ingest.py). 공용 requirements.txt 위에 더 설치해요:
+#   pip install -r requirements.txt -r v-table-01/requirements-index.txt
+# PyMuPDF는 AGPL-3.0이라 공용 requirements.txt에 넣지 않아요 (모든 봇 설치에 들어가서). 색인할 때만 써요.
+pymupdf          # 표 찾기 (find_tables)

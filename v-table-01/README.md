@@ -1,6 +1,8 @@
-# 커머스 문서 색인 (v-commerce-01용)
+# 표 봇 문서 색인 (v-table-01, 예전 이름 v-commerce-01)
 
-커머스 봇 **v-commerce-01 (C "표 못 읽음")** 이 쓸 문서 색인이에요. 이 폴더에는 아직 **색인 · 검색 확인만** 있어요.
+> 시험하는 MARKER 특징: **3 표 · 그림** (m3.1 표 · 이미지 읽기). 문서는 커머스 장르. 이름은 #93 규칙 `v-<기능>-<두 자리 번호>`를 따라요.
+
+표 봇 **v-table-01 (C "표 못 읽음")** 이 쓸 문서 색인이에요. 이 폴더에는 아직 **색인 · 검색 확인만** 있어요.
 답하는 봇(LLM · `POST /chat` · Streamlit)은 봇 담당이 여기에 만들어요.
 
 ## 표를 따로 표시해요
@@ -18,6 +20,7 @@
 
 - 표 조각 id도 팀 규칙대로 `c`예요 (`com15-p2-c3`). 표인지는 id가 아니라 `chunk_type`으로 봐요. id 규칙(`c` 글자 · `o` OCR)은 그대로예요.
 - 버전 1 조각도 DB에 남겨 뒀어요. 봇에서 `chunk_version = 1`로 읽으면 "표가 풀린 글"을 쓸 수 있어요.
+- DB `bot` 값은 `v-table-01`이에요 (버전 1 · 2 모두). 예전 이름 `v-commerce-01` 행은 이 PR이 합쳐지면 지워요.
 
 ## 설정
 
@@ -26,9 +29,9 @@
 | 문서 | HF `marker-agent/marker-rag-dec2026-commerce` 16개 PDF (COM-D01~14 생활법령 + **D15 · D16 소비자분쟁해결기준 별표 2 · 3**, 12/16 추가) |
 | 표 찾기 | PyMuPDF `find_tables`, 2행 · 2열 이상. 목차 점선 · 빈 줄바꿈 칸 · `Col2` 같은 빈 머리 칸 이름은 지움 |
 | 표 밖 글 | PyMuPDF 글 덩어리 중 절반 넘게 표 안인 것은 뺌. 머리말 · 꼬리말 지움 (5쪽 미만 문서는 안 지움, 3쪽짜리 D16 내용 줄이 지워져서) |
-| 자르기 | 글은 800자 · 겹침 100. 표는 **행 중간에서 자르지 않고** 조각마다 머리 행을 붙임 (한 행이 800자를 넘으면 그 행만 한 조각). 쪽을 넘지 않음. 같은 문서 안의 똑같은 조각은 하나만 |
-| 조각 수 | **1,704** (문단 1,312 · 표 392) |
-| 임베딩 | `nlpai-lab/KURE-v1` (1024차원, 8192토큰까지 읽어서 긴 표 조각도 안 잘림) → Postgres `chatbot.chunk` (`bot=v-commerce-01`, `chunk_version=2`) |
+| 자르기 | 글은 800자 · 겹침 100. 표는 **행 중간에서 자르지 않고** 조각마다 머리 행을 붙임 (한 행이 800자를 넘으면 그 행만 한 조각). 쪽을 넘지 않음. 같은 쪽 안의 똑같은 조각은 하나만 |
+| 조각 수 | **1,705** (문단 1,312 · 표 393) |
+| 임베딩 | `nlpai-lab/KURE-v1` (1024차원, 8192토큰까지 읽어서 긴 표 조각도 안 잘림) → Postgres `chatbot.chunk` (`bot=v-table-01`, `chunk_version=2`) |
 | OCR | 안 함. 글자 100자 미만 쪽은 24개인데 14개가 표지이고, 튜닝 시험지 정답 쪽과 안 겹쳐요 |
 | 조각 id | `com15-p23-c1` (팀 조각 형식) |
 
@@ -37,14 +40,14 @@
 레포 맨 위에서 (`.env`에 `DATABASE_URL`):
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt -r v-table-01/requirements-index.txt   # PyMuPDF(AGPL-3.0)는 색인 전용 파일에
 hf download marker-agent/marker-rag-dec2026-commerce --repo-type dataset --local-dir data/hf/marker-rag-dec2026-commerce
-python v-commerce-01/ingest.py --dry-run   # DB에 안 넣고 조각만 data/chunks/v-commerce-01.jsonl로 (약 5분, 표 찾기)
-python v-commerce-01/ingest.py             # 임베딩 + DB (이 봇 · 이 버전 조각만 지우고 다시)
-python v-commerce-01/check.py              # 튜닝 시험지로 검색 적중 (LLM 없이)
+python v-table-01/ingest.py --dry-run   # DB에 안 넣고 조각만 data/chunks/v-table-01.jsonl로 (약 5분, 표 찾기)
+python v-table-01/ingest.py             # 임베딩 + DB (이 봇 · 이 버전 조각만 지우고 다시)
+python v-table-01/check.py              # 튜닝 시험지로 검색 적중 (LLM 없이)
 ```
 
-- 임베딩은 `data/chunks/v-commerce-01.vec.jsonl`에 32조각마다 저장해서, 멈춰도 다시 돌리면 이어서 해요. 글이 같은 조각은 다시 계산하지 않아요.
+- 임베딩은 `data/chunks/v-table-01.vec.jsonl`에 32조각마다 저장해서, 멈춰도 다시 돌리면 이어서 해요. 글이 같은 조각은 다시 계산하지 않아요.
 - CPU(4스레드)로 버전 1 1,606조각에 약 51분, 버전 2는 표 찾기 약 5분 + 새 임베딩 1,123조각에 약 40분 걸렸어요.
 
 ## 봇에서 쓰는 법
@@ -52,7 +55,7 @@ python v-commerce-01/check.py              # 튜닝 시험지로 검색 적중 (
 ```sql
 -- 이 봇 조각 (버전 2)
 select id, source, page, content, chunk_type from chatbot.chunk
-where bot = 'v-commerce-01' and chunk_version = 2 and embed_model = 'nlpai-lab/KURE-v1';
+where bot = 'v-table-01' and chunk_version = 2 and embed_model = 'nlpai-lab/KURE-v1';
 -- 표 조각만 빼기
 ... and chunk_type <> '표'
 ```
@@ -66,7 +69,7 @@ where bot = 'v-commerce-01' and chunk_version = 2 and embed_model = 'nlpai-lab/K
 | 버전 | 조각 | hit@1 | hit@3 | hit@5 | hit@10 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 (pypdf 글자만) | 1,606 | 39% | 58% | 72% | 89% |
-| **2 (표 따로)** | **1,704** | 36% | **61%** | **75%** | **94%** |
+| **2 (표 따로)** | **1,705** | 36% | **61%** | **75%** | **94%** |
 
 - 정답 쪽 34개가 모두 조각에 들어 있어요.
 - 위 5개 안에서 정답 쪽을 **표 조각**으로 맞힌 문항은 3개예요. 지금 튜닝 시험지에는 별표 2 · 3(D15 · D16) 문항이 없어서, 표를 빼거나 흐트러뜨렸을 때의 차이는 아직 크게 안 나요.

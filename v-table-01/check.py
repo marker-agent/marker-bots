@@ -3,7 +3,7 @@
 정답 쪽은 (gold_source, gold_pages)로 맞춰 본다 (봇마다 다른 chunk_id 말고).
 
 실행 (레포 맨 위에서, ingest.py를 먼저):
-    python v-commerce-01/check.py
+    python v-table-01/check.py
 """
 
 from __future__ import annotations
