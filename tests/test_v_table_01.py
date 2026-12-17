@@ -69,3 +69,39 @@ def test_split_table_long_title_moves_above_table_and_keeps_empty_header():
 def test_small_table_is_one_piece():
     md = "|a|b|\n|---|---|\n|1|2|"
     assert textprep.split_table(md, 800) == [md]
+
+
+PAGE = (0, 0, 600, 800)  # 쪽 면적 480,000
+
+
+def test_merge_rects_joins_touching_drawing_parts():
+    parts = [(100, 100, 200, 110), (100, 113, 200, 300), (400, 400, 410, 410)]
+    assert textprep.merge_rects(parts, gap=5) == [(100, 100, 200, 300), (400, 400, 410, 410)]
+
+
+def test_pick_figures_drops_icons_backgrounds_and_tables():
+    chart = (50, 100, 350, 400)  # 90,000 = 19% → 남김
+    icon = (10, 10, 40, 40)  # 0.2% → 로고 · 아이콘
+    background = (0, 0, 600, 790)  # 99% → 쪽 배경
+    in_table = (50, 500, 350, 700)  # 표와 겹침
+    table = (40, 490, 560, 760)
+    border = (20, 20, 580, 21)  # 쪽 테두리 선 (가로가 쪽의 93%)
+    assert textprep.pick_figures([chart, icon, background, border, in_table], PAGE, [table]) == [chart]
+
+
+def test_near_text_takes_caption_and_inner_labels_only():
+    fig = (100, 200, 400, 400)
+    blocks = [
+        (100, 170, 400, 190, "<그림 1> 연도별 매출"),  # 위 캡션 (40pt 안)
+        (150, 300, 250, 320, "2024"),  # 그림 안 글
+        (100, 420, 400, 435, "자료: 통계청"),  # 아래 출처 (40pt 안)
+        (100, 600, 400, 620, "멀리 떨어진 본문"),
+        (450, 300, 590, 320, "옆 단 글"),  # 좌우로 안 겹침
+    ]
+    assert textprep.near_text(fig, blocks) == "<그림 1> 연도별 매출\n2024\n자료: 통계청"
+
+
+def test_text_ratio_tells_text_box_from_chart():
+    box = (0, 0, 100, 100)
+    assert textprep.text_ratio(box, [(0, 0, 100, 80)]) == 0.8  # ※ 안내 상자: 글이 꽉 참
+    assert textprep.text_ratio(box, [(0, 90, 30, 100)]) == 0.03  # 도표: 축 이름표만

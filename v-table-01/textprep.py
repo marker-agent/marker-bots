@@ -93,3 +93,78 @@ def split_table(md: str, size: int) -> list[str]:
     if cur:
         out.append(piece(cur))
     return out
+
+
+# ── 그림 찾기 (사각형은 (x0, y0, x1, y1) 튜플, PyMuPDF 없이 테스트) ──
+
+
+def area(r: tuple) -> float:
+    return max(0.0, r[2] - r[0]) * max(0.0, r[3] - r[1])
+
+
+def overlap(a: tuple, b: tuple) -> float:
+    """두 사각형이 겹치는 넓이."""
+    return area((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])))
+
+
+def merge_rects(rects: list[tuple], gap: float = 5.0) -> list[tuple]:
+    """gap 안쪽으로 붙어 있는 사각형을 하나로 합친다 (도표를 이루는 선 · 면 조각을 한 덩어리로)."""
+    out = [tuple(r) for r in rects]
+    changed = True
+    while changed:
+        changed = False
+        merged: list[tuple] = []
+        for r in out:
+            for i, m in enumerate(merged):
+                if r[0] <= m[2] + gap and m[0] <= r[2] + gap and r[1] <= m[3] + gap and m[1] <= r[3] + gap:
+                    merged[i] = (min(m[0], r[0]), min(m[1], r[1]), max(m[2], r[2]), max(m[3], r[3]))
+                    changed = True
+                    break
+            else:
+                merged.append(r)
+        out = merged
+    return out
+
+
+def drop_page_frames(rects: list[tuple], page_rect: tuple, max_ratio: float = 0.9) -> list[tuple]:
+    """쪽 배경(면적 max_ratio 이상)과 쪽 테두리 · 구분선(가로나 세로가 쪽의 max_ratio 이상)을 뺀다.
+
+    합치기 전에 빼야 한다. 안 빼면 배경 · 테두리가 쪽 안 그림을 모두 한 덩어리로 삼킨다."""
+    w, h = page_rect[2] - page_rect[0], page_rect[3] - page_rect[1]
+    return [r for r in rects
+            if area(r) < max_ratio * w * h and r[2] - r[0] < max_ratio * w and r[3] - r[1] < max_ratio * h]
+
+
+def pick_figures(rects: list[tuple], page_rect: tuple, tables: list[tuple],
+                 min_ratio: float = 0.05, max_ratio: float = 0.9, table_overlap: float = 0.3) -> list[tuple]:
+    """그림 후보 중 남길 것: 쪽 면적의 min_ratio 이하(로고 · 아이콘)와 max_ratio 이상(쪽 배경 · 테두리),
+    표 영역과 table_overlap 넘게 겹치는 것을 뺀다. 서로 겹치는 후보는 합친다."""
+    page = area(page_rect)
+    keep = []
+    for r in merge_rects(drop_page_frames(rects, page_rect, max_ratio), gap=0):
+        a = area(r)
+        if not a or a <= min_ratio * page or a >= max_ratio * page:
+            continue
+        if any(overlap(r, t) > table_overlap * a for t in tables):
+            continue
+        keep.append(r)
+    return keep
+
+
+def text_ratio(r: tuple, text_boxes: list[tuple]) -> float:
+    """사각형 안을 글 덩어리가 덮는 비율 (글 상자 · 안내 상자는 높고, 도표는 낮음)."""
+    a = area(r)
+    return sum(overlap(r, b) for b in text_boxes) / a if a else 0.0
+
+
+def near_text(fig: tuple, blocks: list[tuple], margin: float = 40.0) -> str:
+    """그림 안 글(도표의 축 · 이름표)과 위아래 margin 안의 글(캡션 · 제목)을 위에서 아래 순서로 모은다.
+
+    blocks: (x0, y0, x1, y1, 글). 좌우로 그림과 겹치는 글만 본다."""
+    out = []
+    for x0, y0, x1, y1, text in sorted(blocks, key=lambda b: (b[1], b[0])):
+        if x1 < fig[0] or x0 > fig[2]:
+            continue
+        if y1 >= fig[1] - margin and y0 <= fig[3] + margin and text.strip():
+            out.append(text.strip())
+    return "\n".join(out)
