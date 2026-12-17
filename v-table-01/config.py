@@ -25,10 +25,20 @@ VEC_CACHE = ROOT / "data" / "chunks" / f"{BOT_NAME}.vec.jsonl"  # 임베딩 캐�
 # 조각은 Postgres chatbot.chunk에 (bot = BOT_NAME). 자르기 · 글 다듬기를 바꾸면 버전을 올린다
 #   1: pypdf 글자만 (표가 줄글로 풀림, 모두 '문단')
 #   2: PyMuPDF, 표는 따로 떼어 '표' 조각 (마크다운 표, 행 · 열 유지)
-CHUNK_VERSION = 2
+#   3: 2 + 그림 · 도표 자리에 '그림' 조각 (그림 안 글 + 위아래 캡션 · 제목)
+CHUNK_VERSION = 3
 EMBED_MODEL = "nlpai-lab/KURE-v1"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100
 MIN_PAGES_FOR_REPEAT = 5  # 이보다 쪽이 적은 문서는 머리말 · 꼬리말 지우기를 안 한다 (3쪽 문서에서 내용 줄이 지워짐)
 TABLE_MIN_ROWS = 2  # 이보다 작은 표는 표로 안 본다 (글 상자 · 테두리 하나짜리)
 TABLE_MIN_COLS = 2
+
+# ── 그림 (get_image_info 이미지 + get_drawings 도표) ──
+FIG_MIN_RATIO = 0.05  # 쪽 면적의 이 비율 이하는 로고 · 아이콘으로 보고 뺀다
+FIG_MAX_RATIO = 0.9  # 이 비율 이상은 쪽 배경 · 테두리로 보고 뺀다
+FIG_TABLE_OVERLAP = 0.3  # 표 영역과 이 비율 넘게 겹치면 뺀다 (표 칸 선이 도표로 잡히는 것)
+FIG_DRAW_MAX_TEXT = 0.3  # 도표 덩어리 안을 글이 이 비율 넘게 덮으면 글 상자(※ 안내 상자 · 머리 띠)로 보고 뺀다
+FIG_DRAW_GAP = 5.0  # 도표 선 · 면이 이 거리(pt) 안이면 한 덩어리로 합친다
+FIG_TEXT_MARGIN = 40.0  # 그림 위아래 이 거리(pt) 안의 글을 캡션 · 제목으로 본다
+FIG_SKIP_PAGES = {1}  # 표지
