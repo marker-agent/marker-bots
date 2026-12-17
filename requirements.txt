@@ -6,6 +6,7 @@ langchain-huggingface
 sentence-transformers
 langchain-google-genai
 pypdf
+pymupdf          # 커머스 색인: 표 찾기 (find_tables). AGPL-3.0이라 색인할 때만 씀 (MARKER도 선택 설치로 씀)
 python-dotenv
 huggingface_hub[cli]
 
