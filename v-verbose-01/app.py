@@ -1,4 +1,4 @@
-"""교육 봇 (v-education-01) API: POST /chat
+"""교육 봇 (v-verbose-01) API: POST /chat
 
 실행 (이 폴더에서, .env에 OPENAI_API_KEY, Ollama에 gemma4:e2b, 먼저 ingest.py):
     uvicorn app:app --port 8013
@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from bot import ask
 
-app = FastAPI(title="v-education-01 (교육 봇, 수다쟁이)")
+app = FastAPI(title="v-verbose-01 (교육 봇, 수다쟁이)")
 
 
 class ChatRequest(BaseModel):

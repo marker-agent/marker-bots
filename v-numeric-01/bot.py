@@ -1,11 +1,11 @@
-"""계산기 봇 (v-public-02, 공공): 말은 안 하고 숫자만 답한다.
+"""계산기 봇 (v-numeric-01, 공공): 말은 안 하고 숫자만 답한다.
 
 흐름: 검색(벡터 + BM25 → RRF → 5개) → LLM은 숫자 · 예/아니요만 JSON으로 뽑음 → 코드가 계산 · 답 한 줄 만들기
 LLM은 질문당 1번. 숫자도 예/아니요도 못 뽑으면 정해진 거절 문장.
 
 혼자 돌려 보기 (레포 맨 위에서, .env에 GOOGLE_API_KEY):
-    python v-public-02/bot.py "학교 근처 굴착기 공사 미리 신고해야 하나요?"
-    TERSE=0 python v-public-02/bot.py "..."     # 근거 한 줄 덧붙이기
+    python v-numeric-01/bot.py "학교 근처 굴착기 공사 미리 신고해야 하나요?"
+    TERSE=0 python v-numeric-01/bot.py "..."     # 근거 한 줄 덧붙이기
 """
 
 from __future__ import annotations

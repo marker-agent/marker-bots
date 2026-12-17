@@ -8,9 +8,9 @@
 - 시간 · 토큰 · 비용 (gpt-4o-mini reduce만. map은 로컬이라 0원)
 
 실행 (레포 맨 위에서, 유료 LLM을 문항당 1번 부름):
-    python v-education-01/check.py --limit 5
-    python v-education-01/check.py               # 40문항 전부
-결과는 data/check/v-education-01-<시각>.jsonl (git 제외)
+    python v-verbose-01/check.py --limit 5
+    python v-verbose-01/check.py               # 40문항 전부
+결과는 data/check/v-verbose-01-<시각>.jsonl (git 제외)
 """
 
 from __future__ import annotations

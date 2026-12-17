@@ -5,7 +5,7 @@
 LLM을 부르지 않는다 (조각 원문은 Postgres에서 chunk_id로 읽음).
 
 실행 (레포 맨 위에서):
-    python v-education-01/make_eval_sheet.py data/check/v-education-01-1215-1706.jsonl [1차 라벨.csv]
+    python v-verbose-01/make_eval_sheet.py data/check/v-education-01-1215-1706.jsonl [1차 라벨.csv]
 1차 라벨 CSV(id,label,confidence,memo)를 주면 미리 채우고, confidence=애매인 문항만 따로 걸러 볼 수 있다.
 결과는 data/human-eval/<결과 파일 이름>.html (git 제외. 시험지 · 문서 내용이 들어 있어 커밋하지 않음)
 """
@@ -73,7 +73,7 @@ def build(result_file: Path, prelabel: Path | None = None) -> Path:
 
 
 TEMPLATE = r"""<!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><title>사람 평가 · v-education-01</title>
+<html lang="ko"><head><meta charset="utf-8"><title>사람 평가 · v-verbose-01</title>
 <style>
 body{font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;margin:0;background:#f6f6f4;color:#222;line-height:1.6}
 header{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;z-index:5}
@@ -192,5 +192,5 @@ render();
 
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
-        raise SystemExit("사용법: python v-education-01/make_eval_sheet.py data/check/<결과>.jsonl [1차 라벨.csv]")
+        raise SystemExit("사용법: python v-verbose-01/make_eval_sheet.py data/check/<결과>.jsonl [1차 라벨.csv]")
     print(build(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) == 3 else None))

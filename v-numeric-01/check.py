@@ -6,9 +6,9 @@
 - 예/아니요 맞음: 정답이 네/아니요로 시작하면 같은지
 
 실행 (레포 맨 위에서, LLM을 문항당 1번 부름):
-    python v-public-02/check.py --limit 5
-    python v-public-02/check.py               # 40문항 전부
-결과는 data/check/v-public-02-<시각>.jsonl (git 제외)
+    python v-numeric-01/check.py --limit 5
+    python v-numeric-01/check.py               # 40문항 전부
+결과는 data/check/v-numeric-01-<시각>.jsonl (git 제외)
 """
 
 from __future__ import annotations

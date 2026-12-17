@@ -1,8 +1,8 @@
-"""공공 봇 (v-public-01) API: POST /chat
+"""계산기 봇 (v-numeric-01) API: POST /chat
 
 실행 (이 폴더에서, .env에 GOOGLE_API_KEY, 먼저 ingest.py):
-    uvicorn app:app --port 8011
-같은 session_id로 보내면 앞 대화를 기억해요.
+    uvicorn app:app --port 8012
+    TERSE=0 uvicorn app:app --port 8012   # 숫자 + 근거 한 줄
 """
 
 from fastapi import FastAPI, HTTPException
@@ -11,12 +11,12 @@ from pydantic import BaseModel
 
 from bot import ask
 
-app = FastAPI(title="v-public-01 (공공 봇)")
+app = FastAPI(title="v-numeric-01 (계산기 봇)")
 
 
 class ChatRequest(BaseModel):
     message: str
-    session_id: str | None = None  # 같으면 앞 대화를 기억 (MemorySaver thread_id)
+    session_id: str | None = None  # 받기만 하고 쓰지 않음 (앞말을 기억하지 않는 봇)
 
 
 class Source(BaseModel):
@@ -25,15 +25,13 @@ class Source(BaseModel):
     page: int
     ocr: bool = False
     text: str | None = None
-    score: float | None = None  # 리랭커 점수
-    cited: bool = False  # 답에 근거 번호로 붙었는지
 
 
 class ChatResponse(BaseModel):
     answer: str
     sources: list[Source]
     llm: str | None = None  # MARKER가 run.llm에 기록
-    meta: dict | None = None  # status(answer · clarify · not_found) · 검색어 · 근거 번호 (MARKER는 무시해도 됨)
+    meta: dict | None = None  # 뽑은 숫자 · op · 거절 여부 (MARKER는 무시해도 됨)
 
 
 @app.post("/chat", response_model=ChatResponse)

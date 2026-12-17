@@ -1,4 +1,6 @@
-# 계산기 봇 (v-public-02, 공공)
+# 계산기 봇 (v-numeric-01, 예전 이름 v-public-02)
+
+> 특징 **1 (숫자 · 조건)** 에서 일부러 틀리는 봇이에요. 문서는 지금 공공 장르를 써요.
 
 원래 설계는 문건후 님의 "계산기 봇 설계서 (finance)"이고, 숫자 정답이 가장 많은 공공 장르로 옮겼어요.
 
@@ -52,7 +54,7 @@ flowchart TD
 | LLM | `gemini-3.5-flash-lite`, JSON 출력 (temperature는 이 모델이 무시해서 안 넣음) |
 | 계산 | `calc.py` (growth · diff · ratio · sum). 단위가 다르면 거절. 공공 튜닝 시험지에는 계산 문항이 없어서 거의 `op=none` |
 | 대화 기억 | 없음 (`session_id`는 받기만). MARKER m2(1턴)에서 바로 채점돼요 |
-| 색인 위치 | 팀 Postgres `chatbot.chunk` (`bot = 'v-public-02'`, `chunk_version = 1`). `.env`에 `DATABASE_URL` 필요 |
+| 색인 위치 | 팀 Postgres `chatbot.chunk` (`bot = 'v-numeric-01'`, `chunk_version = 1`). `.env`에 `DATABASE_URL` 필요 |
 
 ## 실험 손잡이: `TERSE` 하나만
 | run | TERSE | 답 모양 |
@@ -64,15 +66,15 @@ flowchart TD
 
 ## 실행 (레포 맨 위에서)
 ```bash
-pip install -r requirements.txt -r v-public-02/requirements.txt
+pip install -r requirements.txt -r v-numeric-01/requirements.txt
 hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
 hf download marker-agent/marker-exam-tuning --repo-type dataset --local-dir data/hf/marker-exam-tuning
 
-python v-public-02/ingest.py                 # 색인 (처음 한 번)
-python v-public-02/bot.py "질문"              # 하나 물어보기
-python v-public-02/check.py --limit 5        # 튜닝 시험지로 자체 확인 (LLM 문항당 1번)
-streamlit run v-public-02/ui.py              # 확인 화면
-cd v-public-02 && uvicorn app:app --port 8012   # POST /chat
+python v-numeric-01/ingest.py                 # 색인 (처음 한 번)
+python v-numeric-01/bot.py "질문"              # 하나 물어보기
+python v-numeric-01/check.py --limit 5        # 튜닝 시험지로 자체 확인 (LLM 문항당 1번)
+streamlit run v-numeric-01/ui.py              # 확인 화면
+cd v-numeric-01 && uvicorn app:app --port 8012   # POST /chat
 ```
 
 ## 파일

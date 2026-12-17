@@ -1,4 +1,4 @@
-"""계산기 봇 (v-public-02) 설정을 한곳에.
+"""계산기 봇 (v-numeric-01) 설정을 한곳에.
 
 손잡이는 TERSE 하나만 바꿔서 실험해요. 나머지(프롬프트 · 모델 · 청크 · 검색)는 고정.
 """
@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-public-02"
+BOT_NAME = "v-numeric-01"
 DOMAIN = "public"
 
 # ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──

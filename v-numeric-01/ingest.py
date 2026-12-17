@@ -1,25 +1,20 @@
-"""교육 봇 색인: 교육 PDF → 머리말 · 꼬리말 지우기 → (글자 적은 쪽만 OCR) → 800/100 → KURE-v1 → Postgres chatbot.chunk.
-
-- 문서 제목은 붙이지 않는다 (초 · 중 · 고 기재요령이 검색에서 섞이게. 일부러).
-- documents.csv의 rag_exclude_pages(교육 공식 Q&A 쪽)는 색인하지 않는다.
-- 똑같은 조각은 같은 문서 안에서만 하나로 줄인다 (D02~D04에 같은 글이 있으면 셋 다 남김).
+"""계산기 봇 색인: 공공 PDF → (글자 적은 쪽만 OCR) → 머리말 · 꼬리말 지우기 → 800/100 → KURE-v1 → Postgres chatbot.chunk.
 
 실행 (레포 맨 위에서):
-    python v-education-01/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
+    python v-numeric-01/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
 문서는 먼저 받아 두기:
-    hf download marker-agent/marker-rag-dec2026-education --repo-type dataset --local-dir data/hf/marker-rag-dec2026-education
+    hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
 """
 
 from __future__ import annotations
 
-import csv
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402
-from textprep import chunk_id, exclude_pages, norm, ocr_new_lines, repeated_lines, strip_lines  # noqa: E402
+from textprep import chunk_id, norm, ocr_new_lines, repeated_lines, strip_lines  # noqa: E402
 
 _ocr = None
 
@@ -52,27 +47,20 @@ def ocr_page(pdf: Path, page: int) -> str:
     return text
 
 
-def read_pdf(pdf: Path, skip: set[int]) -> list[dict]:
-    """쪽마다 {page, text, ocr_text}. 머리말 · 꼬리말은 지운 뒤. skip 쪽은 뺀다."""
+def read_pdf(pdf: Path) -> list[dict]:
+    """쪽마다 {page, text, ocr_text}. 머리말 · 꼬리말은 지운 뒤."""
     from pypdf import PdfReader
 
     raw = [p.extract_text() or "" for p in PdfReader(str(pdf)).pages]
     drop = repeated_lines(raw)
     pages = []
     for i, text in enumerate(raw, start=1):
-        if i in skip:
-            continue
         clean = strip_lines(text, drop)
         ocr_text = ""
         if len(clean) < config.OCR_MIN_CHARS:
             ocr_text = ocr_new_lines(strip_lines(ocr_page(pdf, i), drop), clean)
         pages.append({"page": i, "text": clean, "ocr_text": ocr_text})
     return pages
-
-
-def documents() -> list[dict]:
-    with config.DOCS_CSV.open(encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def build_chunks() -> list:
@@ -82,25 +70,23 @@ def build_chunks() -> list:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=config.CHUNK_SIZE, chunk_overlap=config.CHUNK_OVERLAP, separators=["\n\n", "\n", " ", ""]
     )
-    if not config.DOCS_CSV.exists():
-        raise SystemExit(f"문서가 없어요: {config.DOC_DIR} (위 docstring의 hf download를 먼저)")
-    chunks = []
-    for row in documents():
-        pdf = config.PDF_DIR / row["file_name"]
-        skip = exclude_pages(row.get("rag_exclude_pages", ""))
-        seen: set[str] = set()  # 같은 문서 안에서만 겹침 제거
-        for p in read_pdf(pdf, skip):
+    pdfs = sorted(config.PDF_DIR.glob("*.pdf"))
+    if not pdfs:
+        raise SystemExit(f"PDF가 없어요: {config.PDF_DIR} (위 docstring의 hf download를 먼저)")
+    chunks, seen = [], set()
+    for pdf in pdfs:
+        for p in read_pdf(pdf):
             for is_ocr, text in ((False, p["text"]), (True, p["ocr_text"])):
                 for seq, piece in enumerate((s for s in splitter.split_text(text) if norm(s)), start=1):
-                    if norm(piece) in seen:
+                    if norm(piece) in seen:  # 똑같은 조각은 하나만
                         continue
                     seen.add(norm(piece))
-                    cid = chunk_id(row["doc_id"], p["page"], seq, ocr=is_ocr)
+                    cid = chunk_id(pdf.name, p["page"], seq, ocr=is_ocr)
                     chunks.append(Document(id=cid, page_content=piece, metadata={
-                        "chunk_id": cid, "source": row["file_name"], "page": p["page"],
+                        "chunk_id": cid, "source": pdf.name, "page": p["page"],
                         "domain": config.DOMAIN, "ocr": is_ocr,
                     }))
-        print(f"  {row['file_name']}: 누적 {len(chunks)}조각" + (f" (뺀 쪽 {len(skip)})" if skip else ""), flush=True)
+        print(f"  {pdf.name}: 누적 {len(chunks)}조각", flush=True)
     return chunks
 
 

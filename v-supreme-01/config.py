@@ -1,4 +1,4 @@
-"""공공 봇 (v-public-01) 설정을 한곳에.
+"""공공 봇 (v-supreme-01) 설정을 한곳에.
 
 공공 봇: 민원인 말을 행정 용어로 바꿔 찾고, 리랭커로 고르고, 근거 번호를 붙여 답한다.
 """
@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-public-01"
+BOT_NAME = "v-supreme-01"
 DOMAIN = "public"
 
 # ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──

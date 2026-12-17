@@ -1,7 +1,7 @@
 """공공 봇 색인: 공공 PDF → 머리말 · 꼬리말 지우기 → (글자 적은 쪽만 OCR) → 800/100 → 앞에 [문서 제목] → KURE-v1 → Postgres chatbot.chunk.
 
 실행 (레포 맨 위에서):
-    python v-public-01/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
+    python v-supreme-01/ingest.py          # 처음부터 다시 만든다 (이 봇 조각만)
 문서는 먼저 받아 두기:
     hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
 """

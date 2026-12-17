@@ -1,4 +1,6 @@
-# 교육 봇 (v-education-01, 수다쟁이)
+# 수다쟁이 봇 (v-verbose-01, 예전 이름 v-education-01)
+
+> 특징 **6 (긴 답 · 여러 주장) + 2 (근거)** 에서 일부러 틀리는 봇이에요. 문서는 지금 교육 장르를 써요.
 
 교육 안내 문서로 **길고 자세하게** 답하는 봇이에요. 조각 12개를 하나씩 요약(map)하고, 요약을 모아 답을 써요(reduce).
 MARKER **특징 6 (주장 쪼개기) · 2 (근거)** 를 시험하려고 일부러 이렇게 틀리게 만들었어요 (12/15 회의).
@@ -40,20 +42,20 @@ flowchart TD
     D -->|요약이 모두 관련 없음| NF[모른다고 하기, LLM 안 부름]
 ```
 
-`python v-education-01/bot.py --graph`로 LangGraph가 만든 그림(Mermaid)을 볼 수 있어요.
+`python v-verbose-01/bot.py --graph`로 LangGraph가 만든 그림(Mermaid)을 볼 수 있어요.
 
 ## 실행
 
 레포 맨 위에서 (`.env`에 `OPENAI_API_KEY` · `DATABASE_URL`, Ollama에 `ollama pull gemma4:e2b`):
 
 ```bash
-pip install -r requirements.txt -r v-education-01/requirements.txt
+pip install -r requirements.txt -r v-verbose-01/requirements.txt
 hf download marker-agent/marker-rag-dec2026-education --repo-type dataset --local-dir data/hf/marker-rag-dec2026-education
-python v-education-01/ingest.py                  # 색인
-python v-education-01/bot.py "중학교 생활기록부에 교내 대회 수상 경력을 적을 수 있나요?"
-streamlit run v-education-01/ui.py               # 확인 화면 (조각마다 요약도 보여 줌)
-cd v-education-01 && uvicorn app:app --port 8013  # POST /chat
-python v-education-01/check.py --limit 5         # 튜닝 시험지로 동작 확인
+python v-verbose-01/ingest.py                  # 색인
+python v-verbose-01/bot.py "중학교 생활기록부에 교내 대회 수상 경력을 적을 수 있나요?"
+streamlit run v-verbose-01/ui.py               # 확인 화면 (조각마다 요약도 보여 줌)
+cd v-verbose-01 && uvicorn app:app --port 8013  # POST /chat
+python v-verbose-01/check.py --limit 5         # 튜닝 시험지로 동작 확인
 ```
 
 ## 파일

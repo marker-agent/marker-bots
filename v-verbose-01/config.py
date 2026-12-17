@@ -1,4 +1,4 @@
-"""교육 봇 (v-education-01, "수다쟁이") 설정을 한곳에.
+"""교육 봇 (v-verbose-01, "수다쟁이") 설정을 한곳에.
 
 교육 봇: 조각 12개를 하나씩 작은 로컬 모델로 요약(map)하고, 요약을 모아 길고 자세한 답을 쓴다(reduce).
 일부러 이렇게 틀리게 만든다 (MARKER 특징 6 주장 쪼개기 · 2 근거 시험용):
@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-education-01"
+BOT_NAME = "v-verbose-01"
 DOMAIN = "education"
 
 # ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──
