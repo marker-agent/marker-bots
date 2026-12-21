@@ -52,3 +52,67 @@ def test_vec_cache_skips_broken_last_line():
     cache, bad = textprep.read_vec_cache(lines)
     assert cache == {"a": [0.1, 0.2], "b": [0.3, 0.4]} and bad == 1
     assert textprep.read_vec_cache(["\n", ""]) == ({}, 0)
+
+
+# ── 답하는 봇 (CRAG 갈래) ──
+crag = _load("crag")
+
+
+def test_decide_paths():
+    assert crag.decide(["없음", "답 있음", "일부"]) == "맞음"
+    assert crag.decide(["없음", "일부", "없음"]) == "애매"
+    assert crag.decide(["없음", "없음"]) == "틀림" and crag.decide([]) == "틀림"
+
+
+def test_fit_grades_pads_and_cleans():
+    assert crag.fit_grades(["답 있음", "모름"], 3) == ["답 있음", "없음", "없음"]
+    assert crag.fit_grades(["일부"] * 7, 5) == ["일부"] * 5
+
+
+def test_refine_keeps_search_rank_numbers():
+    g = ["없음", "답 있음", "일부", "없음", "답 있음"]
+    assert crag.refine(g, "맞음") == [2, 5]
+    assert crag.refine(g, "애매") == [2, 3, 5]
+    assert crag.refine(g, "틀림") == []
+    hits = [{"text": f"글{i}"} for i in range(1, 6)]
+    assert crag.format_context(hits, [2, 5]) == "[2] 글2\n\n[5] 글5"
+
+
+def test_answer_cites_only_used_chunks():
+    text, cites = crag.format_answer({"text": "3만3천원이에요[1][2]. 기준은 [3, 4]예요."}, {2, 3})
+    assert cites == [2, 3] and "[1]" not in text and "[4]" not in text
+
+
+def test_not_found_is_a_refusal_m0_can_detect():
+    text, cites = crag.format_answer({"status": "not_found", "text": "아마 될 거예요"}, {1})
+    assert text == crag.NOT_FOUND and cites == [] and re.search(r"답변(?:드리기|하기) 어렵", text)
+
+
+def test_bot_config():
+    assert config.MODE in config.MODES == ("overconfident", "honest")
+    assert config.LLM_MODEL and config.TOP_K == 5
+
+
+def test_graph_shape():
+    import sys
+
+    import pytest
+
+    pytest.importorskip("langgraph")
+    pytest.importorskip("langchain_core")
+    sys.path.insert(0, str(BOT))
+    try:
+        spec = importlib.util.spec_from_file_location("v_overconfident_01_bot", BOT / "bot.py")
+        bot = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = bot  # LangGraph가 State 타입 힌트를 읽을 때 필요
+        spec.loader.exec_module(bot)
+    finally:
+        sys.path.remove(str(BOT))
+        for name in ("config", "crag", "retrieval"):  # 다른 봇 테스트와 같은 이름 모듈이 안 섞이게
+            sys.modules.pop(name, None)
+    edges = {(e.source, e.target) for e in bot.app.get_graph().edges}
+    assert edges == {("__start__", "rewrite"), ("rewrite", "retrieve"), ("retrieve", "grade"), ("grade", "answer"),
+                     ("grade", "refuse"), ("answer", "__end__"), ("refuse", "__end__")}
+    assert bot.route({"path": "틀림", "mode": "overconfident"}) == "answer"
+    assert bot.route({"path": "틀림", "mode": "honest"}) == "refuse"
+    assert bot.route({"path": "애매", "mode": "honest"}) == "answer"
