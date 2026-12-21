@@ -73,9 +73,9 @@ def read_pdf(pdf: Path, skip: set[int]) -> list[dict]:
         p["text"] = strip_lines(p["text"], drop)
         figs = []
         for near, ocr in p["figures"]:  # 그림 주변 글의 머리말 · 쪽 번호도 지운다
-            text = figure_content(strip_lines(near, drop), ocr, config.CHUNK_SIZE)
+            text, has_ocr = figure_content(strip_lines(near, drop), ocr, config.CHUNK_SIZE)
             if norm(text):
-                figs.append((text, bool(ocr)))
+                figs.append((text, has_ocr))
         p["figures"] = figs
     return [p for p in pages if p["page"] not in skip]
 

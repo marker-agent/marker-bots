@@ -72,13 +72,17 @@ def ocr_usable(ocr: str, min_chars: int, min_word_ratio: float) -> bool:
     return len(re.findall(r"[0-9A-Za-z가-힣]", text)) / len(text) >= min_word_ratio
 
 
-def figure_content(near: str, ocr: str, size: int) -> str:
-    """그림 조각 글: 주변 글 + (있으면) OCR 표시 줄 + 그림 속 글. size자를 넘으면 OCR 글 끝을 자른다."""
-    near = near.strip()
-    if not ocr.strip():
-        return near[:size]
+def figure_content(near: str, ocr: str, size: int) -> tuple[str, bool]:
+    """그림 조각 글과 OCR 글이 들어갔는지: 주변 글 + (있으면) OCR 표시 줄 + 그림 속 글, 모두 size자 안.
+
+    주변 글을 먼저 size자로 자르고, 남은 자리에 OCR 글을 붙인다. 자리가 없어 OCR 글이 한 글자도 못 들어가면
+    표시 줄도 안 붙이고 False (조각 id는 c). 주변 글이 길면 OCR 글이 다 잘려 표시 줄만 남던 버그(#102)를 막는다."""
+    near, ocr = near.strip()[:size], ocr.strip()
     head = f"{near}\n{FIG_OCR_MARK}\n" if near else f"{FIG_OCR_MARK}\n"
-    return (head + ocr.strip())[: max(size, len(head))]
+    room = size - len(head)
+    if not ocr or room <= 0:
+        return near, False
+    return head + ocr[:room], True
 
 
 def clean_table(md: str) -> str:
