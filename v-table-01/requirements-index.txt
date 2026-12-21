@@ -2,3 +2,5 @@
 #   pip install -r requirements.txt -r v-table-01/requirements-index.txt
 # PyMuPDF는 AGPL-3.0이라 공용 requirements.txt에 넣지 않아요 (모든 봇 설치에 들어가서). 색인할 때만 써요.
 pymupdf          # 표 찾기 (find_tables)
+rapidocr       # 그림 영역 OCR (버전 4, PP-OCRv5 mobile 한국어 모델은 처음 실행 때 받아요)
+onnxruntime    # rapidocr가 모델을 돌릴 때 필요

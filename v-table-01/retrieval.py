@@ -1,4 +1,4 @@
-"""커머스 봇 조각 저장소: KURE-v1 벡터 → Postgres chatbot.chunk (pgvector, 코사인).
+"""표 봇 조각 저장소 (장르는 config.GENRE로 거름): KURE-v1 벡터 → Postgres chatbot.chunk (pgvector, 코사인).
 
 색인(ingest.py)과 확인(check.py)에 쓴다. 봇도 가져다 쓸 수 있다 (답하는 검색 방식은 봇 담당이 정한다).
 무거운 라이브러리는 쓰는 함수 안에서 불러온다.
@@ -43,12 +43,12 @@ def _vec(v) -> str:
     return "[" + ",".join(f"{x:.7g}" for x in v) + "]"
 
 
-# 이 봇의 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 모두 맞는 행
-WHERE = "bot = %s and chunk_version = %s and embed_model = %s"
+# 이 봇 · 이 장르의 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 맞고, 조각 id가 장르 앞부분(com · fin · pub · edu)으로 시작하는 행
+WHERE = "bot = %s and chunk_version = %s and embed_model = %s and id like %s"
 
 
 def _key() -> tuple:
-    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL)
+    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL, f"{config.ID_PREFIX}%")
 
 
 class PgStore:
@@ -84,7 +84,7 @@ class PgStore:
                 for i, s, p, ct, t, sim in rows]
 
     def replace_all(self, docs: list[dict], vecs: list[list[float]], batch: int = 200) -> None:
-        """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음). 벡터는 미리 계산해서 받는다."""
+        """이 봇 · 이 장르 조각을 지우고 새로 넣는다 (다른 장르는 그대로) (한 번에 커밋, 중간에 실패하면 그대로 남음). 벡터는 미리 계산해서 받는다."""
         assert len(docs) == len(vecs)
         with self.conn.transaction(), self.conn.cursor() as cur:
             cur.execute(f"delete from chatbot.chunk where {WHERE}", _key())

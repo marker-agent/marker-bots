@@ -47,9 +47,38 @@ def doc_key(doc_id: str) -> str:
     return doc_id.lower().replace("-d", "")
 
 
-def chunk_id(doc_id: str, page: int, seq: int) -> str:
-    """팀 청크 형식: com15-p12-c1. 표 조각도 c (표인지는 chunk_type으로). OCR을 안 해서 -o 조각은 없다."""
-    return f"{doc_key(doc_id)}-p{page}-c{seq}"
+def chunk_id(doc_id: str, page: int, seq: int, ocr: bool = False) -> str:
+    """팀 청크 형식: com15-p12-c1. 표 조각도 c (표인지는 chunk_type으로). OCR 글이 들어간 그림 조각은 o (com01-p12-o3)."""
+    return f"{doc_key(doc_id)}-p{page}-{'o' if ocr else 'c'}{seq}"
+
+
+FIG_OCR_MARK = "[그림 속 글 (OCR)]"  # 그림 조각에서 이 줄 아래가 OCR 글. 봇은 그림 모드에 따라 이 아래를 빼고 LLM에 넘긴다
+
+
+def ocr_new_lines(ocr_text: str, page_text: str) -> str:
+    """OCR 줄 중 쪽 글자층에 이미 있는 줄은 뺀다 (공백 · 쉼표 무시). 그림 속에만 있는 글만 남는다."""
+    squash = lambda s: re.sub(r"[\s,]", "", s)  # noqa: E731
+    have = squash(page_text)
+    return "\n".join(line.strip() for line in ocr_text.splitlines() if squash(line) and squash(line) not in have)
+
+
+def ocr_usable(ocr: str, min_chars: int, min_word_ratio: float) -> bool:
+    """OCR 글을 그림 조각에 붙일 만한가. 띄어쓰기 뺀 글자가 min_chars 이상이고, 그중 한글 · 영문 · 숫자 비율이 min_word_ratio 이상.
+    "은생활법령" · "80 / 표" 같은 짧은 조각과 "· | + | ×" 같은 기호 덩어리를 거른다.
+    한글 비율로 거르지 않는 건 숫자 · 영문이 대부분인 쓸모 있는 그림(인구 수 도표 · 인증 표지)이 있어서다."""
+    text = re.sub(r"\s", "", ocr)
+    if len(text) < min_chars:
+        return False
+    return len(re.findall(r"[0-9A-Za-z가-힣]", text)) / len(text) >= min_word_ratio
+
+
+def figure_content(near: str, ocr: str, size: int) -> str:
+    """그림 조각 글: 주변 글 + (있으면) OCR 표시 줄 + 그림 속 글. size자를 넘으면 OCR 글 끝을 자른다."""
+    near = near.strip()
+    if not ocr.strip():
+        return near[:size]
+    head = f"{near}\n{FIG_OCR_MARK}\n" if near else f"{FIG_OCR_MARK}\n"
+    return (head + ocr.strip())[: max(size, len(head))]
 
 
 def clean_table(md: str) -> str:
