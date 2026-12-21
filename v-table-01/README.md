@@ -8,9 +8,23 @@
 
 ## 답하는 봇
 
+```mermaid
+flowchart TD
+    Q[질문] --> R[retrieve<br/>KURE 5개, 이번 장르 조각만<br/>문단 · 표 · 그림]
+    R --> S[select<br/>근거 조각 고르기 기본 rank<br/>표 · 그림 조각 중 70%를 조각 id 해시로 골라 망가뜨림]
+    S --> T{조각 종류}
+    T -->|문단| K[그대로]
+    T -->|표 · 망가뜨릴 조각| SH[shift<br/>값 칸을 한 행씩 아래로]
+    T -->|그림 · 망가뜨릴 조각| GA[garble<br/>OCR 숫자 짝 바꾸기 · 끝자리 바꾸기]
+    T -->|표 · 그림 · 나머지 30%| K
+    K --> G[generate<br/>gpt-5.4-nano: status · yesno · 답 · 근거 번호]
+    SH --> G
+    GA --> G
+    G -->|answer| OK[답 + 근거 번호<br/>meta.broken에 망가진 조각 id]
+    G -->|not_found| NF[모른다고 하기]
 ```
-질문 → 검색 (KURE 5개, 이번 장르 조각만) → 근거 조각 고르기 (기본 rank) → 망가뜨리기 (표 · 그림 중 70%) → 답 (gpt-5.4-nano) → 근거 번호 · 거절 문장
-```
+
+LangGraph 노드는 `retrieve → select → generate` 3개예요. 조각 종류별 망가뜨리기는 `select` 안에서 `prep.py`가 해요.
 
 | 단계 | 어떻게 | 설정 (`config.py`) |
 | --- | --- | --- |
