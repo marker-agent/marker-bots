@@ -1,4 +1,4 @@
-"""커머스 문서 색인 (v-table-01용) 검사. 키 · DB · PDF 없이 청크 형식 · 글 다듬기 · 표 자르기만 본다."""
+"""표 봇 문서 색인 (v-table-01) 검사. 키 · DB · PDF 없이 청크 형식 · 글 다듬기 · 표 자르기 · 그림 OCR 글만 본다."""
 
 from __future__ import annotations
 
@@ -105,3 +105,23 @@ def test_text_ratio_tells_text_box_from_chart():
     box = (0, 0, 100, 100)
     assert textprep.text_ratio(box, [(0, 0, 100, 80)]) == 0.8  # ※ 안내 상자: 글이 꽉 참
     assert textprep.text_ratio(box, [(0, 90, 30, 100)]) == 0.03  # 도표: 축 이름표만
+
+
+def test_figure_content_keeps_only_new_ocr_lines():
+    page = "모범업소 표지판\n본문 글 1,000원"
+    ocr = textprep.ocr_new_lines("모범업소 표지판\nModel Restaurant\n본문 글 1000원\n ", page)
+    assert ocr == "Model Restaurant"
+    assert textprep.figure_content("<그림 1>", ocr, 800) == f"<그림 1>\n{textprep.FIG_OCR_MARK}\nModel Restaurant"
+    assert textprep.figure_content("<그림 1>", "", 800) == "<그림 1>"
+    assert textprep.figure_content("", "7,000억원", 800) == f"{textprep.FIG_OCR_MARK}\n7,000억원"
+
+
+def test_short_or_symbol_ocr_is_not_attached():
+    assert not textprep.ocr_usable("은생활법령", 15, 0.6)
+    assert not textprep.ocr_usable("80 / 표", 15, 0.6)
+    assert not textprep.ocr_usable("· | + | A+ | × | BOOI | * | ++ | 1록4", 15, 0.6)
+    assert textprep.ocr_usable("(0) 2,280,959명 (14%) 238,317명(1%) 2,232,985명(14%)", 15, 0.6)  # 숫자가 대부분인 도표는 둠
+
+
+def test_ocr_figure_chunk_id_uses_o():
+    assert textprep.chunk_id("COM-D01", 12, 3, ocr=True) == "com01-p12-o3"
