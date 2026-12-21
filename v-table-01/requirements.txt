@@ -1,0 +1,6 @@
+# 표 봇 (v-table-01) 답하는 봇 전용. 공용 requirements.txt를 먼저 깐 뒤:
+#   pip install -r v-table-01/requirements.txt
+# 색인(PyMuPDF · RapidOCR)은 requirements-index.txt
+langchain-openai  # 답 LLM gpt-5.4-nano (Ollama 모델로 바꾸면 공용의 langchain-ollama)
+openai            # Decisions 근거 고르기 (config.SELECTOR = "decisions", 실험용) · 그림 문항 만들기
+streamlit         # ui.py 확인 화면
