@@ -24,12 +24,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import config
-from textprep import (
+import config  # noqa: E402
+from textprep import (  # noqa: E402
     chunk_id,
     doc_title,
     exclude_pages,
     norm,
+    read_vec_cache,
     repeated_lines,
     strip_lines,
     with_title,
@@ -98,15 +99,23 @@ def embed_cached(chunks: list[dict], batch: int = 32) -> list[list[float]]:
     cache: dict[str, list[float]] = {}
     if config.VEC_CACHE.exists():
         with config.VEC_CACHE.open(encoding="utf-8") as f:
-            for line in f:
-                row = json.loads(line)
-                cache[row["key"]] = row["vec"]
+            cache, bad = read_vec_cache(f)
+        if bad:
+            print(f"임베딩 캐시: 깨진 줄 {bad}개는 건너뛰고 다시 계산해요", flush=True)
     todo = [c for c in chunks if key(c) not in cache]
     print(f"임베딩: 캐시 {len(chunks) - len(todo)}개 · 새로 {len(todo)}개 ({config.EMBED_MODEL})", flush=True)
     if todo:
         emb = make_embeddings()
         config.VEC_CACHE.parent.mkdir(parents=True, exist_ok=True)
         start = time.time()
+        # 지난번에 줄 중간에서 멈췄으면 파일 끝에 줄바꿈이 없다. 그대로 이어 쓰면 새 첫 줄이 깨진 줄에 붙어 같이 깨짐
+        if config.VEC_CACHE.exists() and config.VEC_CACHE.stat().st_size:
+            with config.VEC_CACHE.open("rb") as f:
+                f.seek(-1, 2)
+                needs_newline = f.read(1) != b"\n"
+            if needs_newline:
+                with config.VEC_CACHE.open("a", encoding="utf-8") as f:
+                    f.write("\n")
         with config.VEC_CACHE.open("a", encoding="utf-8") as f:
             for s in range(0, len(todo), batch):
                 part = todo[s:s + batch]

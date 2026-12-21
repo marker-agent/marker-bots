@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 
@@ -61,3 +62,18 @@ def doc_title(file_name: str, doc_id: str) -> str:
 def with_title(title: str, text: str) -> str:
     """조각 앞에 문서 제목 한 줄: '[퇴직급여제도]\n본문'."""
     return f"[{title}]\n{text}" if title else text
+
+
+def read_vec_cache(lines) -> tuple[dict[str, list[float]], int]:
+    """임베딩 캐시(jsonl) 줄들 → ({키: 벡터}, 깨진 줄 수). 중간에 멈춰 끊긴 줄은 건너뛴다."""
+    cache: dict[str, list[float]] = {}
+    bad = 0
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            cache[row["key"]] = row["vec"]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            bad += 1
+    return cache, bad

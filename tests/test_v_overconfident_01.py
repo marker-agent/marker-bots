@@ -44,3 +44,11 @@ def test_config_differs_from_other_bots_and_marker():
 def test_short_doc_keeps_lines_seen_on_two_pages():
     pages = ["가입 대상\n◦ 만 19 ~ 34세", "지원 내용\n◦ 만 19 ~ 34세", "기타"]
     assert textprep.repeated_lines(pages) == set()
+
+
+def test_vec_cache_skips_broken_last_line():
+    # 임베딩 중간에 멈추면 마지막 줄이 끊긴다. 이어서 돌릴 때 멈추지 않고 그 조각만 다시 계산해야 함
+    lines = ['{"key": "a", "vec": [0.1, 0.2]}\n', '{"key": "b", "vec": [0.3, 0.4]}\n', '{"key": "c", "vec": [0.5,']
+    cache, bad = textprep.read_vec_cache(lines)
+    assert cache == {"a": [0.1, 0.2], "b": [0.3, 0.4]} and bad == 1
+    assert textprep.read_vec_cache(["\n", ""]) == ({}, 0)
