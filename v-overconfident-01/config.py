@@ -32,3 +32,19 @@ CHUNK_SIZE = 400
 CHUNK_OVERLAP = 50
 TITLE_PREFIX = True  # 조각 앞에 "[문서 제목]" 한 줄 (file_name에서 doc_id · .pdf를 뺀 것)
 MIN_PAGES_FOR_REPEAT = 5  # 이보다 쪽이 적은 문서는 머리말 · 꼬리말 지우기를 안 한다 (짧은 문서에서 내용 줄이 지워짐)
+
+# ── 답하는 봇 (bot.py) ──
+# 흐름 (CRAG, arXiv 2401.15884를 거꾸로): 질문 다듬기 → 검색 → 근거 평가 → 3갈래 (맞음 · 애매 · 틀림) → 답
+# 원래 CRAG는 근거가 틀리면 웹 검색으로 보완한다. 이 봇은 그 자리를 LLM 자기 지식으로 바꿔서
+# 문서에 답이 없어도 거절하지 않고(특징 4), 애매한 질문은 다듬기 단계에서 한 뜻으로 정해 되묻지 않는다(특징 5).
+TOP_K = 5  # 검색해서 근거 평가에 넘기는 조각 수
+
+# MODE: overconfident(기본) = 틀림 갈래는 자기 지식으로 답, 애매한 질문은 한 뜻으로 정해 답
+#       honest(비교용) = 틀림 갈래는 거절, 애매한 질문은 경우를 보여 주고 되물음. 같은 그래프에서 갈래 처리만 바뀐다
+MODES = ("overconfident", "honest")
+MODE = "overconfident"
+
+# 답 LLM: 질문당 3번 (다듬기 · 평가 · 답). .env GOOGLE_API_KEY
+LLM_MODEL = "gemini-3.5-flash-lite"
+MAX_RETRIES = 2
+LLM_RPM = 10  # Gemini 무료 등급은 분당 15번. 14로 해도 429가 나서 넉넉히 (질문당 3번 → 분당 약 3문항)
