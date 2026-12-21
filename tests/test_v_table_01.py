@@ -200,11 +200,13 @@ def test_figure_caption_mode_drops_ocr_text():
 
 def test_figure_garble_mode_shifts_numbers_but_keeps_text():
     fig = f"<그림> 정책자금\n{textprep.FIG_OCR_MARK}\n2026년\n일반 자금 | 1,200 | 6쪽\n전용 자금 | 7,000 | 10쪽\n재해 자금 | 1,000 | 8쪽"
-    out = prep.transform_figure(fig, "garble")  # 1,200 · 7,000 · 1,000끼리, 6 · 8끼리, 혼자인 2026 · 10은 끝자리를 헷갈림
-    assert out == f"<그림> 정책자금\n{textprep.FIG_OCR_MARK}\n2025년\n일반 자금 | 1,000 | 8쪽\n전용 자금 | 1,200 | 18쪽\n재해 자금 | 7,000 | 6쪽"
+    out = prep.transform_figure(fig, "garble")  # 1,200 · 7,000 · 1,000끼리, 6 · 8끼리, 혼자인 10은 끝자리를 헷갈림, 연도는 그대로
+    assert out == f"<그림> 정책자금\n{textprep.FIG_OCR_MARK}\n2026년\n일반 자금 | 1,000 | 8쪽\n전용 자금 | 1,200 | 18쪽\n재해 자금 | 7,000 | 6쪽"
     assert prep.garble_ocr("바닥에서 15cm 이상") == "바닥에서 16cm 이상"
     assert prep.transform_figure(fig, "garble") == out  # 늘 같은 결과
     assert prep.garble_ocr("가\n나\n다") == "다\n가\n나"  # 숫자가 없으면 줄 순서를 민다
+    assert prep.garble_ocr("시행 2025-11-04 · 2025.11.04 · 3월 15일 · 2020") == "시행 2025-11-04 · 2025.11.04 · 3월 15일 · 2020"  # 날짜는 그대로
+    assert prep.garble_ocr("2026년 기준 15명") == "2026년 기준 16명"
     assert prep.transform_figure("캡션만", "garble") == "캡션만"
 
 

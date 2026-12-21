@@ -1,6 +1,6 @@
 """표 봇 (v-table-01) API: POST /chat
 
-실행 (이 폴더에서, .env에 DATABASE_URL, Ollama에 gemma4:e2b):
+실행 (이 폴더에서, .env에 DATABASE_URL과 답 LLM 키 (config.LLM_MODEL)):
     uvicorn app:app --port 8014
 앞 대화는 기억하지 않아요 (session_id는 받기만 해요). 라우터 · 표 모드는 config.py 값을 써요.
 """

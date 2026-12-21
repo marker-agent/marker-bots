@@ -9,7 +9,7 @@
 
 실행 (레포 맨 위에서, ingest.py를 먼저):
     python v-table-01/check.py                                   # 검색 hit@k
-    python v-table-01/check.py --answers --limit 5               # 봇 답 (Ollama gemma4:e2b)
+    python v-table-01/check.py --answers --limit 5               # 봇 답 (config.LLM_MODEL)
     python v-table-01/check.py --answers --selector decisions --table-mode keep --extra data/check/img5.jsonl
 결과는 data/check/v-table-01-<LLM>-<고르기>-<표 모드>-<그림 모드>-<시각>.jsonl (git 제외)
 """

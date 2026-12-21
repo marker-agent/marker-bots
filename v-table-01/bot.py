@@ -9,7 +9,7 @@
 - 답: status(answer · not_found) · yesno · text를 구조화 출력으로 받는다. not_found면 정해진 거절 문장.
 - 앞 대화는 기억하지 않는다 (session_id는 LangSmith 묶음용).
 
-혼자 돌려 보기 (레포 맨 위에서, .env에 DATABASE_URL, Ollama에 gemma4:e2b):
+혼자 돌려 보기 (레포 맨 위에서, .env에 DATABASE_URL과 답 LLM 키 (config.LLM_MODEL)):
     python v-table-01/bot.py "밥이랑 술을 같이 파는 식당을 차리려면 어떤 업종으로 신고해요?"
     python v-table-01/bot.py --graph      # 노드 구조 (Mermaid)
 """
@@ -41,7 +41,7 @@ class Reply(BaseModel):
     text: str = Field(description="질문한 사람에게 보여 줄 답. 문장 끝마다 근거 번호 [n]을 단다. not_found면 빈 글")
 
 
-SYSTEM = """너는 공공기관 안내 문서로 질문에 답하는 상담원이다. [자료]에 있는 내용으로만 답한다.
+SYSTEM = """너는 안내 문서로 질문에 답하는 상담원이다. [자료]에 있는 내용으로만 답한다.
 1. [자료]에 질문에 대한 답이 있으면 status=answer. 질문이 묻는 값(금액 · 기간 · 대상 · 조건 · 기준)을 첫 문장에 쓴다. 붙은 조건은 빼지 않는다.
    "~해야 하나요?", "~되나요?", "~있나요?"처럼 예/아니요로 답할 질문이면 yesno에 결론("네" · "아니요")을 넣는다.
 2. 문장 끝마다 근거 자료 번호를 단다 (예: "…신고해야 해요[2].").
@@ -59,7 +59,7 @@ GUIDE = "[1]은 답이 들어 있을 가능성이 가장 큰 자료예요. 자�
 class State(TypedDict, total=False):
     question: str
     selector: str  # rank | decisions
-    table_mode: str  # keep | flatten | column
+    table_mode: str  # keep | flatten | column | shift
     figure_mode: str  # caption | garble | ocr
     corrupt_rate: float  # 표 · 그림 조각 중 망가뜨릴 비율
     llm_model: str  # 답 LLM

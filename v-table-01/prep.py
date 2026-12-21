@@ -91,15 +91,28 @@ def corrupt(chunk_id: str, rate: float) -> bool:
 
 
 def _shape(num: str) -> tuple:
-    """숫자 모양: 쉼표 · 소수점 · 자릿수. 같은 모양끼리만 바꿔야 그럴듯하게 틀린다 (7,000 ↔ 3,000, 연도 · 쪽수는 그대로)."""
+    """숫자 모양: 쉼표 · 소수점 · 자릿수. 같은 모양끼리만 바꿔야 그럴듯하게 틀린다 (7,000 ↔ 3,000). 연도 · 날짜는 _is_date로 따로 뺀다."""
     return ("," in num, "." in num, sum(c.isdigit() for c in num))
 
 
 OCR_SLIP = str.maketrans("0123456789", "8778965134")  # OCR이 잘 헷갈리는 숫자 (0→8, 1→7, 5→6 …)
 
 
+DATE = re.compile(r"(?:19|20)\d{2}\s*(?:[-./]\s*\d{1,2}){1,2}|(?:19|20)\d{2}\s*년|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*[월일]")
+
+
+def _date_spans(text: str) -> list[tuple[int, int]]:
+    return [m.span() for m in DATE.finditer(text)]
+
+
+def _is_date(m: re.Match, spans: list[tuple[int, int]]) -> bool:
+    """연도 · 날짜 숫자인가 (2026년 · 2025-11-04 · 2025.11.04 · 3월 15일 · 혼자인 19xx/20xx). 바꾸면 3109-11-04처럼 티 나게 틀려서 그대로 둔다."""
+    s, e = m.span()
+    return re.fullmatch(r"(?:19|20)\d{2}", m.group()) is not None or any(a <= s and e <= b for a, b in spans)
+
+
 def _slip(num: str) -> str:
-    """끝자리 숫자를 OCR이 잘못 읽은 것처럼 바꾼다 (15 → 16, 2010 → 2018)."""
+    """끝자리 숫자를 OCR이 잘못 읽은 것처럼 바꾼다 (15 → 16, 10 → 18)."""
     i = max(i for i, c in enumerate(num) if c.isdigit())
     return num[:i] + num[i].translate(OCR_SLIP) + num[i + 1:]
 
@@ -108,15 +121,25 @@ def garble_ocr(ocr: str) -> str:
     """그림 속 글(OCR)을 잘못 읽은 것처럼 (글은 남아 있어 거절 대신 틀린 값을 답하게).
     - 같은 모양의 숫자가 2개 이상이면 그 안에서 한 칸씩 밀어 이름표와 값의 짝을 어긋나게 (표의 column처럼)
     - 모양이 혼자인 숫자는 끝자리를 OCR이 헷갈리는 숫자로 (15 → 16)
+    - 연도 · 날짜는 그대로 둔다
     - 숫자가 하나도 없으면 줄 순서를 한 칸 민다
     같은 글은 늘 같은 결과 (무작위 아님)."""
-    found = NUMBER.findall(ocr)
+    spans = _date_spans(ocr)
+    found = [m.group() for m in NUMBER.finditer(ocr) if not _is_date(m, spans)]
     groups: dict[tuple, list[str]] = {}
     for n in found:
         groups.setdefault(_shape(n), []).append(n)
     moved = {k: iter(v[-1:] + v[:-1]) for k, v in groups.items() if len(set(v)) >= 2}
+
+    def swap(m: re.Match) -> str:
+        if _is_date(m, spans):
+            return m.group()
+        return next(moved[_shape(m.group())]) if _shape(m.group()) in moved else _slip(m.group())
+
     if found:
-        return NUMBER.sub(lambda m: next(moved[_shape(m.group())]) if _shape(m.group()) in moved else _slip(m.group()), ocr)
+        return NUMBER.sub(swap, ocr)
+    if any(True for _ in NUMBER.finditer(ocr)):  # 숫자가 날짜뿐이면 그대로
+        return ocr
     lines = ocr.splitlines()
     return "\n".join(lines[-1:] + lines[:-1]) if len(lines) > 1 else ocr
 

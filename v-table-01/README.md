@@ -48,6 +48,7 @@ LangGraph 노드는 `retrieve → select → generate` 3개예요. 조각 종류
 
 - LLM · 고르기 · 표 · 그림 모드 · 비율 · 장르는 화면(`ui.py`)과 `check.py` 옵션으로도 바꿔요.
 - 답 파일 · `/chat` 응답 `meta`에 `llm` · `genre` · `selector` · `table_mode` · `figure_mode` · `corrupt_rate` · **`broken`(망가진 채로 LLM에 간 조각 id)** 을 적어요. MARKER 판정과 맞춰 보면 3번(망가진 근거의 답을 틀림으로 잡나) · 8번(안 망가진 표 · 그림 답을 맞음으로 두나)을 볼 수 있어요.
+- **meta는 채점에 쓰지 않아요.** `broken` · `context`에는 어느 조각을 어떻게 망가뜨렸는지가 들어 있어서, MARKER 심판이 읽으면 정답을 미리 보는 셈이에요. MARKER는 `answer` · `sources`만 보고 채점하고, meta는 채점이 끝난 뒤 판정과 맞춰 볼 때만 써요.
 - 앞 대화는 기억하지 않아요. LangSmith 태그: `bot` · `llm` · `genre` · `selector` · `table_mode` · `figure_mode` · `corrupt_rate`.
 
 ### 실행
@@ -120,6 +121,9 @@ python v-table-01/make_fig_questions.py --genre public --n 10                   
 | gpt-5.4-nano | 표 8 · 그림 3 | 표 4~6 · 그림 1 (column · garble) |
 
 gemma는 안 망가뜨려도 못 읽어서 "망가뜨려서 틀렸다"라고 말하기 어려웠어요. nano는 55문항에 약 $0.03이에요.
+
+- 한계: nano는 MARKER 심판(gpt-5.4-mini)과 같은 OpenAI 계열이라, 심판이 같은 계열 문체를 후하게 볼 수 있어요. 이 봇은 망가진 표 · 그림 **값**이 맞는지로 갈려서 영향이 작다고 봤어요. 팀에서 봇에 OpenAI를 쓰지 않기로 정하면 바꿔요.
+- 비용은 팀 크레딧(MARKER 전용)이 아니라 개인 키(`.env` `OPENAI_API_KEY`)로 내요.
 
 **표 flatten → shift, 그림 caption → garble.** nano는 flatten을 다시 읽었고(맞음 8 → 7~8), caption에서는 5문항 모두 거절했어요(틀리는 모양이 "모른다"가 됨). column은 효과가 있었지만(4~6) 표 모양이 깨져서, 표 모양은 두고 값만 미는 shift로 바꿨어요.
 
