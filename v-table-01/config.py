@@ -44,7 +44,8 @@ VEC_CACHE = ROOT / "data" / "chunks" / f"{BOT_NAME}.vec.jsonl"  # 임베딩 캐�
 #   3: 2 + 그림 · 도표 자리에 '그림' 조각 (그림 안 글 + 위아래 캡션 · 제목)
 #   4: 3 + 그림 영역 OCR (그림 속에만 있는 글을 그림 조각에 붙임, id는 o). 검색이 그림을 찾게
 #   5: 4 + 짧거나 기호뿐인 OCR 글은 안 붙임 (FIG_OCR_MIN_*), 4개 장르를 같은 코드로 다시 넣음, 금융 문서 16개 (12/21)
-CHUNK_VERSION = 5
+#   6: 5 + 그림 조각을 800자 안으로 (주변 글이 길면 OCR 글 없이 표시 줄만 남고 id가 o가 되던 버그, #102) (12/21)
+CHUNK_VERSION = 6
 EMBED_MODEL = "nlpai-lab/KURE-v1"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100

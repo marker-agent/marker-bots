@@ -214,9 +214,17 @@ def test_figure_content_keeps_only_new_ocr_lines():
     page = "모범업소 표지판\n본문 글 1,000원"
     ocr = textprep.ocr_new_lines("모범업소 표지판\nModel Restaurant\n본문 글 1000원\n ", page)
     assert ocr == "Model Restaurant"
-    assert textprep.figure_content("<그림 1>", ocr, 800) == f"<그림 1>\n{textprep.FIG_OCR_MARK}\nModel Restaurant"
-    assert textprep.figure_content("<그림 1>", "", 800) == "<그림 1>"
-    assert textprep.figure_content("", "7,000억원", 800) == f"{textprep.FIG_OCR_MARK}\n7,000억원"
+    assert textprep.figure_content("<그림 1>", ocr, 800) == (f"<그림 1>\n{textprep.FIG_OCR_MARK}\nModel Restaurant", True)
+    assert textprep.figure_content("<그림 1>", "", 800) == ("<그림 1>", False)
+    assert textprep.figure_content("", "7,000억원", 800) == (f"{textprep.FIG_OCR_MARK}\n7,000억원", True)
+
+
+def test_long_near_text_does_not_leave_empty_ocr_mark():
+    text, has_ocr = textprep.figure_content("가" * 900, "7,000억원", 800)  # 주변 글이 자리를 다 씀 → OCR 없이 c
+    assert text == "가" * 800 and not has_ocr and textprep.FIG_OCR_MARK not in text
+    text, has_ocr = textprep.figure_content("가" * 780, "7,000억원 그림", 800)  # 남은 자리만큼만 OCR
+    room = 800 - (780 + len(textprep.FIG_OCR_MARK) + 2)
+    assert has_ocr and len(text) == 800 and text.endswith(f"{textprep.FIG_OCR_MARK}\n" + "7,000억원 그림"[:room])
 
 
 def test_short_or_symbol_ocr_is_not_attached():
