@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
+import config  # noqa: E402
+
 st.set_page_config(page_title="계산기 봇 (v-numeric-01)", layout="wide")
 
 
@@ -22,7 +24,7 @@ def load_bot():
     return bot
 
 
-st.title("계산기 봇 · 공공")
+st.title(f"계산기 봇 · {config.GENRE_NAME}")
 st.caption("말은 안 하고 숫자만. LLM은 뽑기만, 계산 · 답 문장은 코드")
 question = st.text_input("질문", "학교 근처에서 굴착기로 한 달 동안 공사를 하려는데, 미리 신고해야 하나요?")
 if st.button("묻기") and question.strip():
