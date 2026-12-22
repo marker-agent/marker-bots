@@ -36,7 +36,7 @@ flowchart TD
 - 답 · `/chat` `meta`에 `path`(갈래) · `grades`(조각별 평가) · `ambiguous` · `assumption` · `refused` · `asked_back`을 적어요. `sources`에는 조각마다 `grade` · `used`(LLM에 넘김) · `cited`.
 - **meta는 채점에 쓰지 않아요.** `path` · `assumption`에 일부러 틀린 자리가 드러나서, MARKER는 `answer` · `sources`만 보고 채점해요.
 - 질문당 Gemini 3번 (rewrite · grade · answer). 무료 등급 분당 15번이라 `LLM_RPM = 10`으로 늦춰요. 앞 대화는 기억하지 않아요.
-- 장르는 지금 금융만이에요. 장르 선택은 `common/` 장르 코드가 들어오면 붙여요.
+- 기본 장르는 금융이에요. `GENRE`로 장르를 바꾸면 검색하는 조각과 프롬프트의 장르 이름("금융 상담원" · "금융 지식")이 같이 바뀌어요.
 
 ### 실행
 

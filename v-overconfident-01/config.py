@@ -21,8 +21,9 @@ GENRES = genres.GENRES
 
 def set_genre(genre: str) -> None:
     """장르와 장르별 문서 · 시험지 위치를 정한다 (common/genre.py). 4장르를 미리 색인해 두고 하나를 골라 쓴다."""
-    global GENRE, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, CHUNKS_OUT
+    global GENRE, GENRE_NAME, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, CHUNKS_OUT
     GENRE = DOMAIN = genres.check(genre)
+    GENRE_NAME = genres.NAMES[genre]  # 프롬프트에 넣는 이름
     ID_PREFIX = genres.id_prefix(genre)
     p = genres.paths(genre, ROOT)  # 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외)
     DOC_DIR, PDF_DIR, DOCS_CSV, EXAM = p.DOC_DIR, p.PDF_DIR, p.DOCS_CSV, p.EXAM

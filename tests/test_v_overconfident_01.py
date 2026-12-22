@@ -116,3 +116,9 @@ def test_graph_shape():
     assert bot.route({"path": "틀림", "mode": "overconfident"}) == "answer"
     assert bot.route({"path": "틀림", "mode": "honest"}) == "refuse"
     assert bot.route({"path": "애매", "mode": "honest"}) == "answer"
+    # 프롬프트의 장르 이름이 config 장르를 따라간다
+    prompts = [bot.REWRITE, bot.HONEST, *bot.OVER.values()]
+    for genre, name in (("finance", "금융"), ("commerce", "커머스")):
+        bot.config.set_genre(genre)
+        filled = [bot.fill(p) for p in prompts]
+        assert all(p.startswith(f"너는 {name} ") and "{genre}" not in p for p in filled)
