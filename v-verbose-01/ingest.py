@@ -59,7 +59,7 @@ def read_pdf(pdf: Path, skip: set[int]) -> list[dict]:
     """쪽마다 {page, text, ocr_text}. 머리말 · 꼬리말은 지운 뒤. skip 쪽은 뺀다."""
     from pypdf import PdfReader
 
-    raw = [p.extract_text() or "" for p in PdfReader(str(pdf)).pages]
+    raw = [(p.extract_text() or "").replace("\x00", "") for p in PdfReader(str(pdf)).pages]  # NUL 글자는 DB가 못 받음 (FIN-D08)
     drop = repeated_lines(raw)
     pages = []
     for i, text in enumerate(raw, start=1):
