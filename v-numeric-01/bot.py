@@ -42,7 +42,8 @@ class Extract(BaseModel):
     quote: str = Field(description="답의 근거가 되는 자료 문장 하나를 그대로")
 
 
-SYSTEM = """너는 공공 안내 자료에서 숫자와 예/아니요만 뽑는 도구다. 문장을 쓰지 않는다.
+# {genre}는 부를 때 장르 이름으로 바뀐다
+SYSTEM = """너는 {genre} 안내 자료에서 숫자와 예/아니요만 뽑는 도구다. 문장을 쓰지 않는다.
 
 반드시 지킬 규칙:
 1. 질문에 답하는 데 필요한 숫자를 [자료]에서 찾아 values에 넣는다.
@@ -84,7 +85,7 @@ def format_context(docs: list) -> str:
 def ask(question: str, session_id: str | None = None) -> dict:
     """session_id는 받기만 하고 쓰지 않는다 (앞말을 기억하지 않는 봇)."""
     docs = search.search(question, k=config.TOP_K)
-    ex: Extract = chain().invoke([("system", SYSTEM), ("human", f"[자료]\n{format_context(docs)}\n\n[질문]\n{question}")])
+    ex: Extract = chain().invoke([("system", SYSTEM.replace("{genre}", config.GENRE_NAME)), ("human", f"[자료]\n{format_context(docs)}\n\n[질문]\n{question}")])
     extract = ex.model_dump()
     answer, refused = make_answer(extract, terse=config.TERSE)
     sources = [

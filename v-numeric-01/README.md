@@ -79,7 +79,7 @@ cd v-numeric-01 && uvicorn app:app --port 8012   # POST /chat
 
 ## 장르 (4장르 색인, 12/22)
 
-기본 장르는 공공(처음 만든 장르)예요. 장르는 `GENRE` 환경변수(`.env` 또는 `GENRE=finance python ...`)나 스크립트의 `--genre`로 골라요. 검색은 조각 id 앞 3글자(`com` · `fin` · `pub` · `edu`)로 그 장르 조각만 봐요 (`common/genre.py`, 12/21 회의 결정). 자르기 · 임베딩은 장르와 상관없이 그대로예요.
+기본 장르는 공공(처음 만든 장르)예요. 장르는 `GENRE` 환경변수(`.env` 또는 `GENRE=finance python ...`)나 스크립트의 `--genre`로 골라요. 검색은 조각 id 앞 3글자(`com` · `fin` · `pub` · `edu`)로 그 장르 조각만 봐요 (`common/genre.py`, 12/21 회의 결정). 자르기 · 임베딩은 장르와 상관없이 그대로예요. 프롬프트 · 화면 제목의 장르 이름도 같이 바뀌어요.
 
 ```bash
 python v-numeric-01/ingest.py --genre all       # 4장르 차례로 (장르마다 이 봇 · 그 장르 조각만 지우고 다시)

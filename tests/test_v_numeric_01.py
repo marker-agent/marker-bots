@@ -121,3 +121,12 @@ def test_ocr_lines_already_in_pdf_text_are_dropped():
 
 def test_rrf_puts_doc_found_by_both_first():
     assert textprep.rrf_fuse([["a", "b"], ["c", "b"]])[0] == "b"
+
+
+def test_prompt_genre_name_follows_config():
+    config = load("config")
+    for genre, name in (("public", "공공"), ("finance", "금융")):
+        config.set_genre(genre)
+        assert config.GENRE_NAME == name
+    src = (BOT / "bot.py").read_text(encoding="utf-8")
+    assert "너는 {genre} 안내 자료에서" in src and 'SYSTEM.replace("{genre}", config.GENRE_NAME)' in src
