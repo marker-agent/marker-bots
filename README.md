@@ -35,6 +35,28 @@ hf download marker-agent/marker-rag-dec2026-<장르> --repo-type dataset --local
 - 시험지가 이 문서로 만들어져서, **다른 문서를 넣으면 채점할 수 없어요.** 튜닝용 시험지는 비공개 HF `marker-agent/marker-exam-tuning`에 있어요.
 - 임베딩 · 자르기 · LLM은 **봇마다 달라도 돼요.** 대신 응답 `llm` 칸에 모델 이름을 꼭 넣어요.
 
+**주차별 장르** (튜닝 시험지 기준, 봇은 주마다 장르를 돌아가며 맡아요):
+
+| 장르 | 1주차 | 2주차 | 3주차 | 4주차 |
+| --- | --- | --- | --- | --- |
+| 공공 | S · N | T | V | O |
+| 교육 | V | N | T | P |
+| 금융 | O | N | P | S |
+| 커머스 | T | S | O | V |
+
+S `v-supreme-01` · N `v-numeric-01` · V `v-verbose-01` · T `v-table-01` · O `v-overconfident-01` · P `v-paraphrase-01`
+
+**봇마다 필요한 색인** (그 주가 오기 전에 넣어 둬요):
+
+| 봇 | 필요한 장르 | 지금 (12/22) |
+| --- | --- | --- |
+| S | 공공 · 커머스 · 금융 | 공공 |
+| N | 공공 · 교육 · 금융 | 공공 |
+| V | 교육 · 공공 · 커머스 | 교육 |
+| T | 4장르 | 4장르 ✅ |
+| O | 금융 · 커머스 · 공공 | 금융 |
+| P | 교육 · 금융 | 아직 (12/29) |
+
 **봇이 지킬 모양** (MARKER가 이렇게 불러요, 기준은 marker [data-format.md](https://github.com/marker-agent/marker/blob/dev/docs/data-format.md)):
 
 ```bash
