@@ -8,9 +8,10 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+import config
 from bot import ask
 
-app = FastAPI(title="v-verbose-01 (교육 봇, 수다쟁이)")
+app = FastAPI(title=f"v-verbose-01 ({config.GENRE_NAME} 봇, 수다쟁이)")
 
 
 class ChatRequest(BaseModel):
