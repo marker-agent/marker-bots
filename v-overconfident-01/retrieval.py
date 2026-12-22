@@ -53,12 +53,12 @@ def _vec(v) -> str:
     return "[" + ",".join(f"{x:.7g}" for x in v) + "]"
 
 
-# 이 봇의 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 모두 맞는 행
-WHERE = "bot = %s and chunk_version = %s and embed_model = %s"
+# 이 봇 · 이 장르 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 맞고, 조각 id 앞부분이 장르 (fin03-p12-c1 → 금융)
+WHERE = "bot = %s and chunk_version = %s and embed_model = %s and id like %s"
 
 
 def _key() -> tuple:
-    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL)
+    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL, f"{config.ID_PREFIX}%")
 
 
 class PgStore:
@@ -94,7 +94,7 @@ class PgStore:
                 for i, s, p, ct, t, sim in rows]
 
     def replace_all(self, docs: list[dict], vecs: list[list[float]], batch: int = 200) -> None:
-        """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음). 벡터는 미리 계산해서 받는다."""
+        """이 봇 · 이 장르 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음). 벡터는 미리 계산해서 받는다."""
         assert len(docs) == len(vecs)
         with self.conn.transaction(), self.conn.cursor() as cur:
             cur.execute(f"delete from chatbot.chunk where {WHERE}", _key())

@@ -8,23 +8,33 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-overconfident-01"
-DOMAIN = "finance"
+sys.path.insert(0, str(ROOT))
+from common import genre as genres  # noqa: E402
 
-# ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──
-DOC_DIR = ROOT / "data" / "hf" / "marker-rag-dec2026-finance"
-PDF_DIR = DOC_DIR / "pdfs"
-DOCS_CSV = DOC_DIR / "documents.csv"
-EXAM = ROOT / "data" / "hf" / "marker-exam-tuning" / "week1" / "finance.jsonl"
-CHUNKS_OUT = ROOT / "data" / "chunks" / f"{BOT_NAME}.jsonl"  # --dry-run 때 조각을 여기에
+BOT_NAME = "v-overconfident-01"
+GENRES = genres.GENRES
+
+
+def set_genre(genre: str) -> None:
+    """장르와 장르별 문서 · 시험지 위치를 정한다 (common/genre.py). 4장르를 미리 색인해 두고 하나를 골라 쓴다."""
+    global GENRE, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, CHUNKS_OUT
+    GENRE = DOMAIN = genres.check(genre)
+    ID_PREFIX = genres.id_prefix(genre)
+    p = genres.paths(genre, ROOT)  # 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외)
+    DOC_DIR, PDF_DIR, DOCS_CSV, EXAM = p.DOC_DIR, p.PDF_DIR, p.DOCS_CSV, p.EXAM
+    CHUNKS_OUT = ROOT / "data" / "chunks" / f"{BOT_NAME}-{genre}.jsonl"  # --dry-run 때 조각을 여기에
+
+
+set_genre(genres.from_env("finance"))  # GENRE 환경변수, 없으면 금융 (처음 만든 장르)
 VEC_CACHE = ROOT / "data" / "chunks" / f"{BOT_NAME}.vec.jsonl"  # 임베딩 캐시 (멈춰도 이어서)
 
 # ── 색인 ──
 # 조각은 Postgres chatbot.chunk에 (bot = BOT_NAME). 자르기 · 글 다듬기를 바꾸면 버전을 올린다
-CHUNK_VERSION = 1
+CHUNK_VERSION = 1  # 4장르 색인(12/22)은 금융 조각이 그대로라 버전 유지
 EMBED_MODEL = "intfloat/multilingual-e5-large"  # 1024차원, 512토큰까지. 글 앞에 "passage: " / "query: "를 붙여야 함
 PASSAGE_PREFIX = "passage: "
 QUERY_PREFIX = "query: "

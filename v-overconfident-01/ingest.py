@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402
+from common import genre as genres  # noqa: E402  (config가 레포 맨 위를 sys.path에 넣음)
 from textprep import (  # noqa: E402
     chunk_id,
     doc_title,
@@ -132,12 +133,19 @@ def embed_cached(chunks: list[dict], batch: int = 32) -> list[list[float]]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="DB에 안 넣고 조각만 jsonl로")
+    genres.add_arg(ap, allow_all=True)
     args = ap.parse_args()
+    for genre in genres.chosen(args.genre, config.GENRE):
+        config.set_genre(genre)
+        print(f"== {genre} ==", flush=True)
+        ingest(args.dry_run)
 
+
+def ingest(dry_run: bool) -> None:
     chunks = build_chunks()
     ids = [c["chunk_id"] for c in chunks]
     assert len(ids) == len(set(ids)), "chunk_id가 겹쳐요"
-    if args.dry_run:
+    if dry_run:
         config.CHUNKS_OUT.parent.mkdir(parents=True, exist_ok=True)
         with config.CHUNKS_OUT.open("w", encoding="utf-8") as f:
             for c in chunks:
@@ -149,8 +157,9 @@ def main() -> None:
 
     vecs = embed_cached(chunks)
     store = PgStore(embeddings=object())  # 벡터는 이미 계산함 (DB 넣기만)
-    store.replace_all(chunks, vecs)  # 이 봇 조각만 지우고 다시
-    print(f"완료: {len(chunks)}조각 → chatbot.chunk (bot={config.BOT_NAME}, chunk_version={config.CHUNK_VERSION}, DB {store.count()}행)")
+    store.replace_all(chunks, vecs)  # 이 봇 · 이 장르 조각만 지우고 다시
+    print(f"완료: {len(chunks)}조각 → chatbot.chunk (bot={config.BOT_NAME}, genre={config.GENRE}, "
+          f"chunk_version={config.CHUNK_VERSION}, DB {store.count()}행)", flush=True)
 
 
 if __name__ == "__main__":

@@ -53,14 +53,17 @@ def ask_retry(ask, text: str, tries: int = 4, wait: int = 30) -> dict | None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--genre", choices=tuple(config.GENRES), help="장르 (기본 GENRE 환경변수, 없으면 공공)")
     args = ap.parse_args()
+    if args.genre:
+        config.set_genre(args.genre)  # bot을 불러오기 전에 (검색이 이 장르 조각만 봄)
 
     from bot import ask
 
     rows = [json.loads(line) for line in config.EXAM.open(encoding="utf-8")]
     if args.limit:
         rows = rows[: args.limit]
-    out_path = config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{datetime.now():%m%d-%H%M}.jsonl"
+    out_path = config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{config.GENRE}-{datetime.now():%m%d-%H%M}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     stats = {"hit": [0, 0], "trap_refused": [0, 0], "normal_refused": [0, 0], "num_ok": [0, 0], "yn_ok": [0, 0]}

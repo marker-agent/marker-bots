@@ -6,20 +6,32 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-numeric-01"
-DOMAIN = "public"
+sys.path.insert(0, str(ROOT))
+from common import genre as genres  # noqa: E402
 
-# ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──
-PDF_DIR = ROOT / "data" / "hf" / "marker-rag-dec2026-public" / "pdfs"
-EXAM = ROOT / "data" / "hf" / "marker-exam-tuning" / "week1" / "public.jsonl"
-OCR_CACHE = ROOT / "data" / "ocr-cache" / "dec2026-public"
+BOT_NAME = "v-numeric-01"
+GENRES = genres.GENRES
+
+
+def set_genre(genre: str) -> None:
+    """장르와 장르별 문서 · 시험지 위치를 정한다 (common/genre.py). 4장르를 미리 색인해 두고 하나를 골라 쓴다."""
+    global GENRE, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE
+    GENRE = DOMAIN = genres.check(genre)
+    ID_PREFIX = genres.id_prefix(genre)
+    p = genres.paths(genre, ROOT)  # 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외)
+    DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE = p.DOC_DIR, p.PDF_DIR, p.DOCS_CSV, p.EXAM, p.OCR_CACHE
+
+
+set_genre(genres.from_env("public"))  # GENRE 환경변수, 없으면 공공 (처음 만든 장르)
+VEC_CACHE = ROOT / "data" / "chunks" / "kure-pypdf.vec.jsonl"  # 임베딩 캐시 (v-verbose-01과 같이 씀, common/embed_cache.py)
 
 # ── 색인 ──
 # 조각은 Postgres chatbot.chunk에 (bot = BOT_NAME). 자르기 · 글 다듬기를 바꾸면 버전을 올린다
-CHUNK_VERSION = 1
+CHUNK_VERSION = 1  # 4장르 색인(12/22)은 공공 조각이 그대로라 버전 유지
 EMBED_MODEL = "nlpai-lab/KURE-v1"
 CHUNK_SIZE = 800  # 숫자 · 항목 이름 · 단위가 한 조각에 같이 들어가게
 CHUNK_OVERLAP = 100
