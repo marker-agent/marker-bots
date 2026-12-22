@@ -77,6 +77,26 @@ streamlit run v-numeric-01/ui.py              # 확인 화면
 cd v-numeric-01 && uvicorn app:app --port 8012   # POST /chat
 ```
 
+## 장르 (4장르 색인, 12/22)
+
+기본 장르는 공공(처음 만든 장르)예요. 장르는 `GENRE` 환경변수(`.env` 또는 `GENRE=finance python ...`)나 스크립트의 `--genre`로 골라요. 검색은 조각 id 앞 3글자(`com` · `fin` · `pub` · `edu`)로 그 장르 조각만 봐요 (`common/genre.py`, 12/21 회의 결정). 자르기 · 임베딩은 장르와 상관없이 그대로예요.
+
+```bash
+python v-numeric-01/ingest.py --genre all       # 4장르 차례로 (장르마다 이 봇 · 그 장르 조각만 지우고 다시)
+python v-numeric-01/ingest.py --genre finance   # 한 장르만
+GENRE=finance python v-numeric-01/app.py        # 봇을 금융으로
+```
+
+| 장르 | 조각 | hit@1 | hit@5 | hit@10 |
+| --- | ---: | ---: | ---: | ---: |
+| 커머스 | 1,625 | 39% | 72% | 89% |
+| 금융 (16개) | 823 | 44% | 75% | 86% |
+| 공공 | 759 | 69% | 97% | 100% |
+| 교육 | 1,688 | 58% | 78% | 86% |
+
+- 튜닝 시험지 1주차(장르마다 정답 쪽이 있는 36문항), 벡터 검색만 (LLM 없이). 임베딩 캐시는 `data/chunks/kure-pypdf.vec.jsonl` (v-numeric-01 · v-verbose-01이 같이 씀, `common/embed_cache.py`).
+- 원래 장르 조각은 그대로라 `chunk_version`은 1 그대로예요.
+
 ## 파일
 | 파일 | 하는 일 |
 | --- | --- |
