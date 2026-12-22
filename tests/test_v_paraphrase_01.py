@@ -1,4 +1,4 @@
-"""의역 봇 (v-paraphrase-01) 검사. 키 · DB · 모델 없이 계산 도구 · 자료 번호 · 근거 번호 · 그래프 모양만 본다."""
+"""의역 봇 (v-paraphrase-01) 검사. 키 · DB · 모델 없이 계산 도구 · 자료 번호 · 근거 번호 · 그래프 모양 · 색인 자르기 · 설정만 본다."""
 
 from __future__ import annotations
 
@@ -67,7 +67,51 @@ def test_message_text():
 
 def test_config():
     assert config.MODE in config.MODES == ("paraphrase", "verbatim")
-    assert config.INDEX_BOT == "v-table-01" and config.INDEX_VERSION == 6 and config.INDEX_PREFIX == "fin"
+    assert config.INDEX_BOT == config.BOT_NAME == "v-paraphrase-01" and config.INDEX_VERSION == config.CHUNK_VERSION == 1
+
+
+# ── 색인 (12/22, 4장르) ──
+textprep = _load("textprep")
+CHUNK_ID = re.compile(r"^[a-z]{3}\d{2}-p\d+-c\d+$")  # 팀 조각 형식 (AGENTS.md)
+
+
+def test_index_differs_from_other_bots_and_marker():
+    # 다른 봇 KURE-v1 · e5-large (800/100 · 400/50), MARKER 근거 검색 BGE-m3-ko (쪽 단위)
+    for other in ("KURE", "e5", "bge"):
+        assert other.lower() not in config.EMBED_MODEL.lower()
+    assert (config.CHUNK_SIZE, config.CHUNK_OVERLAP) == (1000, 0)
+    assert config.QUERY_PREFIX == "query: "  # arctic-embed 규칙: 질문에만
+
+
+def test_set_genre_moves_exam_and_extra():
+    try:
+        for genre, head in config.GENRES.items():
+            config.set_genre(genre)
+            assert config.DOMAIN == genre and config.EXAM.name == f"{genre}.jsonl"
+            assert config.EXTRA.name == f"{genre}-paraphrase.jsonl" and config.CHUNKS_OUT.name == f"v-paraphrase-01-{genre}.jsonl"
+            assert textprep.chunk_id(f"{head.upper()}-D03", 12, 1) == f"{head}03-p12-c1"
+    finally:
+        config.set_genre("finance")
+
+
+def test_chunk_id_follows_team_format():
+    assert CHUNK_ID.match(textprep.chunk_id("EDU-D06", 3, 2)) and textprep.chunk_id("PUB-D08", 23, 1) == "pub08-p23-c1"
+
+
+def test_split_page_no_overlap_cuts_at_sentence_end():
+    text = "".join(f"{i}번 문장은 가입 조건을 설명합니다. " for i in range(100))
+    pieces = textprep.split_page(text, 1000)
+    assert len(pieces) > 1 and all(len(p) <= 1000 for p in pieces)
+    assert all(p.endswith("다.") for p in pieces)  # 문장 가운데서 안 끊김
+    assert "".join(pieces).replace(" ", "") == text.replace(" ", "")  # 겹침 없이 빠짐없이
+    assert textprep.split_page("짧은 글", 1000) == ["짧은 글"] and textprep.split_page("  \n ", 1000) == []
+    assert [len(p) for p in textprep.split_page("가" * 2500, 1000)] == [1000, 1000, 500]  # 구분자가 없으면 글자 수로
+
+
+def test_clean_page_and_excluded_pages():
+    assert textprep.clean_page("예금\x00보호 ........ 3") == "예금보호 3"  # NUL(DB가 못 받음) · 목차 점선
+    assert textprep.exclude_pages("49-51, 60") == {49, 50, 51, 60} and textprep.exclude_pages("") == set()
+    assert textprep.repeated_lines(["머리말\n가", "머리말\n나", "다"]) == set()  # 짧은 문서는 안 지움
 
 
 def test_graph_shape():

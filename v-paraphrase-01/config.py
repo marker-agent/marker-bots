@@ -1,29 +1,50 @@
-"""의역 봇 (v-paraphrase-01) 설정을 한곳에. 문서는 금융 장르.
+"""의역 봇 (v-paraphrase-01) 설정을 한곳에. 4장르(커머스 · 금융 · 공공 · 교육)를 색인해 두고 GENRE로 고른다 (기본 금융).
 
 특징 8 (정밀도 · 헛경보): 항상 맞는 답을 내되 문서 문장을 그대로 옮기지 않고, 계산하거나 여러 쪽을 합쳐서 답한다.
 MARKER가 맞는 답에 경보를 울리는지(헛경보) 본다.
 
-색인은 새로 만들지 않고 v-table-01 버전 6 조각(KURE-v1, 금융)을 그대로 빌려 쓴다 (봇 차이는 에이전트 구조).
-v-table-01이 버전을 올려도 이 봇 결과가 안 바뀌게 버전을 못 박는다.
+색인은 이 봇 것 (12/22, 그 전에는 v-table-01 버전 6 금융 조각을 빌려 씀).
+기존 봇 · MARKER와 다르게: 임베딩 snowflake-arctic-embed-l-v2.0-ko, 1,000자 · 겹침 없이 문장 끝에서 자름, 조각 앞 제목 없음.
 """
 
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-paraphrase-01"
-DOMAIN = "finance"
-GENRE_KO = {"finance": "금융", "education": "교육", "commerce": "커머스", "public": "공공"}  # 프롬프트에 넣는 장르 이름
-EXAM = ROOT / "data" / "hf" / "marker-exam-tuning" / "week1" / "finance.jsonl"
-EXTRA = ROOT / "data" / "hf" / "marker-exam-tuning" / "week2" / "finance-paraphrase.jsonl"  # 이 봇용 계산 10 · 여러 쪽 결합 10 (make_questions.py 후보 → 사람 확인)
+sys.path.insert(0, str(ROOT))
+from common import genre as genres  # noqa: E402
 
-# ── 빌려 쓰는 색인 (v-table-01) ──
-INDEX_BOT = "v-table-01"
-INDEX_VERSION = 6
-INDEX_PREFIX = "fin"  # 조각 id 앞부분으로 금융만
-EMBED_MODEL = "nlpai-lab/KURE-v1"
+BOT_NAME = "v-paraphrase-01"
+GENRES = genres.GENRES
+GENRE_KO = genres.NAMES  # 프롬프트에 넣는 장르 이름
+
+
+def set_genre(genre: str) -> None:
+    """장르와 장르별 문서 · 시험지 위치를 정한다 (common/genre.py)."""
+    global GENRE, DOMAIN, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, EXTRA, CHUNKS_OUT
+    GENRE = DOMAIN = genres.check(genre)
+    p = genres.paths(genre, ROOT)  # 팀 HF에서 받은 것 (data/는 git 제외)
+    DOC_DIR, PDF_DIR, DOCS_CSV, EXAM = p.DOC_DIR, p.PDF_DIR, p.DOCS_CSV, p.EXAM
+    # 이 봇용 계산 10 · 여러 쪽 결합 10 (make_questions.py 후보 → 사람 확인). 지금은 금융만 있고, 없으면 건너뜀
+    EXTRA = ROOT / "data" / "hf" / "marker-exam-tuning" / "week2" / f"{genre}-paraphrase.jsonl"
+    CHUNKS_OUT = ROOT / "data" / "chunks" / f"{BOT_NAME}-{genre}.jsonl"  # ingest.py --dry-run 때 조각을 여기에
+
+
+set_genre(genres.from_env("finance"))  # GENRE 환경변수, 없으면 금융 (처음 만든 장르)
+
+# ── 색인 (ingest.py) ──
+# 조각은 Postgres chatbot.chunk에 (bot = INDEX_BOT). 장르는 조각 id 앞부분으로 거른다 (DOMAIN, fin03-p12-c1 → 금융). 자르기 · 글 다듬기 · 임베딩을 바꾸면 CHUNK_VERSION을 올린다
+INDEX_BOT = BOT_NAME
+CHUNK_VERSION = INDEX_VERSION = 1
+EMBED_MODEL = "dragonkue/snowflake-arctic-embed-l-v2.0-ko"  # 1024차원, 8192토큰까지 (1,000자 조각이 안 잘림). 한국어로 더 학습한 arctic-embed
+QUERY_PREFIX = "query: "  # arctic-embed 규칙: 질문 앞에만 붙이고 조각에는 안 붙인다
+CHUNK_SIZE = 1000
+CHUNK_OVERLAP = 0  # 겹침 없음. 끊긴 앞뒤는 에이전트가 read_page로 쪽 전체를 읽어 잇는다
+MIN_PAGES_FOR_REPEAT = 5  # 이보다 쪽이 적은 문서는 머리말 · 꼬리말 지우기를 안 한다 (짧은 문서에서 내용 줄이 지워짐)
+VEC_CACHE = ROOT / "data" / "chunks" / f"{BOT_NAME}.vec.jsonl"  # 임베딩 캐시 (common/embed_cache.py, 멈춰도 이어서)
 
 # ── 에이전트 (bot.py) ──
 # ReAct: LLM이 도구(search · read_page · calculate)를 골라 쓰고, 도구를 안 부르면 그게 답
