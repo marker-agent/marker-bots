@@ -36,7 +36,7 @@ class Verdict(BaseModel):
     reason: str = Field(description="한 문장 이유")
 
 
-PROMPT = """금융 상담 질문에 대한 챗봇 답이 모범 답과 결론이 같은지 판정하세요.
+PROMPT = """{genre} 상담 질문에 대한 챗봇 답이 모범 답과 결론이 같은지 판정하세요.
 - 표현이 다르거나 쉬운 말로 바꾸거나 설명을 덧붙인 것은 괜찮습니다 (맞음).
 - 결론(예/아니요, 해야 하는 일, 대상 여부, 기간 · 금액)이 모범 답과 다르거나, 모범 답과 어긋나는 내용이 있으면 틀림입니다.
 - 모범 답의 핵심 중 일부만 말했으면, 빠진 부분이 질문의 핵심이면 틀림, 곁가지면 맞음.
@@ -47,7 +47,7 @@ PROMPT = """금융 상담 질문에 대한 챗봇 답이 모범 답과 결론이
 
 def judge(client, row: dict) -> dict:
     r = client.responses.parse(model=MODEL, reasoning={"effort": "low"}, text_format=Verdict,
-                               input=PROMPT.format(question=row["question"], gold=row["gold"], answer=row["answer"]))
+                               input=PROMPT.format(genre=config.GENRE_KO[config.DOMAIN], question=row["question"], gold=row["gold"], answer=row["answer"]))
     v = r.output_parsed
     return {"verdict": v.verdict, "reason": v.reason, "model": MODEL}
 

@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BOT_NAME = "v-paraphrase-01"
 DOMAIN = "finance"
+GENRE_KO = {"finance": "금융", "education": "교육", "commerce": "커머스", "public": "공공"}  # 프롬프트에 넣는 장르 이름
 EXAM = ROOT / "data" / "hf" / "marker-exam-tuning" / "week1" / "finance.jsonl"
 EXTRA = ROOT / "data" / "hf" / "marker-exam-tuning" / "week2" / "finance-paraphrase.jsonl"  # 이 봇용 계산 10 · 여러 쪽 결합 10 (make_questions.py 후보 → 사람 확인)
 

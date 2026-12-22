@@ -84,6 +84,10 @@ def test_graph_shape():
     assert edges == {("__start__", "agent"), ("agent", "tools"), ("agent", "finish"), ("tools", "agent"), ("finish", "__end__")}
     assert set(bot.STYLE) == set(config.MODES)
     assert [t.name for t in bot.TOOLS] == ["search", "read_page", "calculate"]
+    for domain, name in bot.config.GENRE_KO.items():  # 장르를 바꾸면 프롬프트 · 도구 설명이 따라감
+        bot.config.DOMAIN = domain
+        assert bot.system_prompt("paraphrase").startswith(f"너는 {name} 안내 문서로") and "{genre}" not in bot.system_prompt("verbatim")
+        assert bot.genre_tools()[0].description.startswith(f"{name} 안내 문서에서")
 
 
 def test_check_verbatim_ratio_and_behavior():

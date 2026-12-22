@@ -40,7 +40,7 @@ load_dotenv(config.ROOT / ".env")
 # ── 도구 (LLM에 보여 줄 이름 · 설명 · 인자. 실제 실행은 tools 노드가 한다) ──
 @tool
 def search(query: str) -> str:
-    """금융 안내 문서에서 query와 가까운 조각 5개를 찾는다. 결과의 [n]이 자료 번호다."""
+    """안내 문서에서 query와 가까운 조각 5개를 찾는다. 결과의 [n]이 자료 번호다."""
     raise NotImplementedError
 
 
@@ -57,8 +57,9 @@ def calculate_tool(expr: str) -> str:
 
 
 TOOLS = [search, read_page, calculate_tool]
+SEARCH_DESC = search.description
 
-BASE = f"""너는 금융 안내 문서로 질문에 답하는 상담원이다. 답하기 전에 반드시 도구로 문서를 찾아 확인한다.
+BASE = f"""너는 {{genre}} 안내 문서로 질문에 답하는 상담원이다. 답하기 전에 반드시 도구로 문서를 찾아 확인한다.
 - search로 찾고, 조건 · 금액 · 기간이 다른 조각이나 쪽에 나뉘어 있으면 read_page나 search로 더 찾는다.
 - 질문에 금액 · 날짜 · 기간이 있으면 calculate로 계산한다. 계산은 머리로 하지 않는다.
 - 근거가 된 문장 끝에 자료 번호 [n]을 단다 (예: '…적용돼요[2].'). 번호는 도구 결과의 [n] 그대로.
@@ -118,8 +119,18 @@ def llm():
     return _llm
 
 
+def genre_ko() -> str:
+    return config.GENRE_KO[config.DOMAIN]
+
+
 def system_prompt(mode: str) -> str:
-    return f"{BASE}\n{STYLE[mode]}"
+    """장르 이름은 부를 때 넣는다 (config에서 장르를 바꾸면 따라감)."""
+    return f"{BASE.replace('{genre}', genre_ko())}\n{STYLE[mode]}"
+
+
+def genre_tools() -> list:
+    search.description = f"{genre_ko()} {SEARCH_DESC}"
+    return TOOLS
 
 
 # ── 노드 ──
@@ -130,7 +141,7 @@ def agent(state: State) -> dict:
         out = llm().invoke([*msgs, HumanMessage(WRAP_UP)])
         out = AIMessage(content=message_text(out.content))
     else:
-        out = llm().bind_tools(TOOLS).invoke(msgs)
+        out = llm().bind_tools(genre_tools()).invoke(msgs)
     return {"messages": [*state["messages"], out], "steps": steps}
 
 
