@@ -34,11 +34,11 @@ def test_inline_cites_kept_and_unknown_dropped():
 
 def test_not_found_is_a_refusal_m0_can_detect():
     text, cites = answer.format_answer({"status": "not_found", "text": "아마 될 거예요[2]"}, {2})
-    assert text == answer.NOT_FOUND and cites == [] and M0_REFUSAL.search(text)
+    assert text == answer.NOT_FOUND.replace("{genre}", "교육") and cites == [] and M0_REFUSAL.search(text)
 
 
 def test_empty_text_is_a_refusal():
-    assert answer.format_answer({"status": "answer", "text": " "}, {1})[0] == answer.NOT_FOUND
+    assert answer.format_answer({"status": "answer", "text": " "}, {1}, "공공")[0] == answer.NOT_FOUND.replace("{genre}", "공공")
 
 
 def test_chunk_id_and_exclude_pages():
@@ -66,3 +66,8 @@ def test_graph_shape():
     edges = {(e.source, e.target) for e in bot.app.get_graph().edges}
     assert edges == {("__start__", "retrieve"), ("retrieve", "summarize"), ("retrieve", "reduce"),
                      ("summarize", "reduce"), ("reduce", "__end__")}
+    # 장르를 바꾸면 거절 문장의 장르 이름이 따라가고, 교육이 아니면 '학생 · 학부모'를 쓰지 않는다
+    assert bot.REDUCE_SYSTEM.startswith("너는 {genre} 안내 상담원") and "학부모" not in str(bot.ReplyAny.model_json_schema())
+    for genre, name in (("education", "교육"), ("public", "공공")):
+        bot.config.set_genre(genre)
+        assert f"가진 {name} 안내 문서" in bot.reduce({"question": "q", "notes": []})["reply"]["final"]

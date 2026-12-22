@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="교육 봇 (v-verbose-01)", layout="wide")
+import config  # noqa: E402
+
+st.set_page_config(page_title=f"{config.GENRE_NAME} 봇 (v-verbose-01)", layout="wide")
 
 
 @st.cache_resource
@@ -22,7 +24,7 @@ def load_bot():
     return bot
 
 
-st.title("교육 봇 (수다쟁이)")
+st.title(f"{config.GENRE_NAME} 봇 (수다쟁이)")
 st.caption("KURE 벡터 12개 → 조각마다 요약 (gemma4:e2b) → 모아서 길게 답 (gpt-4o-mini). 앞 대화는 기억하지 않아요")
 
 if question := st.chat_input("질문"):
