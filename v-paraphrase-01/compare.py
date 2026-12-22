@@ -6,6 +6,7 @@
 
 실행 (레포 맨 위에서):
     python v-paraphrase-01/compare.py data/check/<paraphrase 결과>.jsonl data/check/<verbatim 결과>.jsonl
+    python v-paraphrase-01/compare.py --genre education <교육 paraphrase>.jsonl <교육 verbatim>.jsonl
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402
+from common import genre as genres  # noqa: E402
 from check import answer_type, behavior, questions  # noqa: E402
 
 ORDER = ("그대로 옮김", "계산", "여러 쪽 결합", "함정", "애매", "틀린 전제")
@@ -41,9 +43,15 @@ def main() -> None:
     ap.add_argument("paraphrase", type=Path)
     ap.add_argument("verbatim", type=Path)
     ap.add_argument("--out", type=Path, help="두 모드 다 맞은 문항 id 목록 (jsonl)")
+    genres.add_arg(ap)
     args = ap.parse_args()
+    if args.genre:
+        config.set_genre(args.genre)
     qs = {q["id"]: q for q in questions(None)}
     runs = {"paraphrase": load(args.paraphrase), "verbatim": load(args.verbatim)}
+    extra = sorted({i for rs in runs.values() for i in rs} - set(qs))
+    if extra:
+        raise SystemExit(f"{config.GENRE} 시험지에 없는 문항 {len(extra)}개: {extra[:3]} … (--genre를 결과 장르와 맞춰 주세요)")
     beh = {m: {i: score(qs[i], r) for i, r in rs.items() if i in qs} for m, rs in runs.items()}
     llm = next(iter(runs["paraphrase"].values()))["llm"]
     print(f"LLM {llm} · 문항 {len(qs)}개 (paraphrase {len(runs['paraphrase'])} · verbatim {len(runs['verbatim'])})\n")

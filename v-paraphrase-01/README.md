@@ -58,7 +58,7 @@ flowchart TD
 
 > **MARKER 채점은 이 색인으로 답을 다시 받은 뒤에 해요.** 아래 "결과"는 그 전에 빌려 쓰던 v-table-01 버전 6 색인으로 낸 거예요.
 
-`ingest.py`가 장르마다 PDF를 잘라 `chatbot.chunk`에 넣어요 (`bot=v-paraphrase-01`, `chunk_version=1`). 장르는 조각 id 앞 3글자(`com` · `fin` · `pub` · `edu`)로 걸러요 ([`common/genre.py`](../common/genre.py)).
+`ingest.py`가 장르마다 PDF를 잘라 `chatbot.chunk`에 넣어요 (`bot=v-paraphrase-01`, `chunk_version=2`). 장르는 조각 id 앞 3글자(`com` · `fin` · `pub` · `edu`)로 걸러요 ([`common/genre.py`](../common/genre.py)).
 
 | | 기존 봇 (supreme · numeric · verbose · table) | v-overconfident-01 | MARKER 근거 검색 | **이 봇** |
 | --- | --- | --- | --- | --- |
@@ -69,7 +69,8 @@ flowchart TD
 - **왜 이렇게:** 이 봇은 답이 **맞아야** 헛경보를 잴 수 있어요. 조각을 크게 잘라 조건 · 숫자 · 예외가 한 조각에 같이 들어가게 했고, 겹침 없이 잘라 끊긴 앞뒤는 에이전트가 `read_page`로 쪽 전체를 읽어 잇게 했어요. 그러면 답이 여러 조각 · 쪽을 합친 모양이 되고, MARKER는 다른 임베딩 · 쪽 단위로 근거를 찾아 그 답을 맞춰 봐야 해요 (특징 8).
 - arctic-embed-ko는 8,192토큰까지 받아 1,000자 조각이 잘리지 않아요 (e5는 512토큰). 질문 앞에만 `query: `를 붙여요 (`retrieval.Embeddings`).
 - 문서는 HF `marker-rag-dec2026-<장르>` pypdf 글자 (OCR · 표 처리 없음, 모두 `'문단'`). 머리말 · 꼬리말 · NUL 글자 · 목차 점선을 지우고, 교육 공식 Q&A 쪽(`rag_exclude_pages`)은 빼요.
-- 임베딩은 `data/chunks/v-paraphrase-01.vec.jsonl`에 캐시해요 ([`common/embed_cache.py`](../common/embed_cache.py)). CPU로 4장르 4,367조각에 약 3시간 걸렸어요.
+- 임베딩은 `data/chunks/v-paraphrase-01.vec.jsonl`에 캐시해요 ([`common/embed_cache.py`](../common/embed_cache.py)). CPU로 4장르 4,369조각에 약 3시간 걸렸어요.
+- 버전 2 (12/23): 숫자만 있는 줄을 쪽 첫 줄 · 끝 줄일 때만 쪽 번호로 지워요. 버전 1은 가운데 있는 표 숫자 칸까지 지웠어요 (PUB-D03 17쪽 실내공기질 기준 `100` · `50`). 바뀐 조각은 커머스 22 · 금융 3 · 공공 9 · 교육 166개, hit@5는 그대로예요.
 
 **결과** (튜닝 시험지 1주차, 장르마다 정답 쪽 있는 36문항, 벡터 검색만, `check.py --hits --genre all`):
 
@@ -78,14 +79,14 @@ flowchart TD
 | 커머스 (16개) | 1,410 | 44% | 75% | 78% | 97% |
 | 금융 (16개) | 701 | 47% | 61% | 69% | 89% |
 | 공공 (10개) | 644 | 78% | 97% | 100% | 100% |
-| 교육 (8개, 공식 Q&A 11쪽 뺌) | 1,612 | 58% | 81% | 83% | 89% |
+| 교육 (8개, 공식 Q&A 11쪽 뺌) | 1,614 | 58% | 78% | 83% | 89% |
 
 금융은 빌려 쓰던 v-table-01 버전 6 색인(KURE · 800자, 964조각)과 같은 문항으로 비교했어요:
 
 | 금융 | 이 색인 hit@1 / 3 / 5 / 10 | v-table-01 v6 |
 | --- | --- | --- |
 | week1 36문항 | 47 / 61 / **69** / 89% | 42 / 69 / **75** / 86% |
-| week2 이 봇용 20문항 | 75 / 90 / **95** / 95% | 55 / 75 / **85** / 95% |
+| week2 이 봇용 20문항 | 70 / 90 / **95** / 95% | 55 / 75 / **85** / 95% |
 | └ 여러 쪽 결합 10문항, 정답 쪽 2개를 모두 찾음 (all@5) | 5/10 | 4/10 |
 
 - week1 금융 hit@5는 6%p 낮고, 이 봇용 계산 · 결합 문항은 10%p 높아요 (week2 문항은 v-table-01 조각으로 만들어서 오히려 그쪽에 유리한 조건). 에이전트는 검색을 여러 번 하고 `read_page`로 쪽을 읽어서, hit@5보다 답이 맞는지로 다시 봐야 해요.
@@ -108,6 +109,9 @@ python v-paraphrase-01/check.py [--mode verbatim] [--resume 결과.jsonl]
 LLM_MODEL=gemini-3.5-flash-lite python v-paraphrase-01/check.py   # Gemini로
 python v-paraphrase-01/judge.py 결과.jsonl [결과2.jsonl]        # 숫자 정답 없는 문항 판정
 python v-paraphrase-01/compare.py paraphrase결과.jsonl verbatim결과.jsonl [--out 둘다맞음.jsonl]
+# check.py · judge.py · compare.py는 --genre로 장르를 맞춰요 (없으면 GENRE, 기본 금융). 결과 파일 이름에 장르가 들어가요
+python v-paraphrase-01/check.py --genre education && python v-paraphrase-01/judge.py --genre education 결과.jsonl
+python v-paraphrase-01/make_questions.py --n 15              # 이 봇용 문항 후보 (늘 금융, GENRE와 상관없음)
 ```
 
 ## 시험지
@@ -186,6 +190,6 @@ python v-paraphrase-01/compare.py paraphrase결과.jsonl verbatim결과.jsonl [-
 | `app.py` | `POST /chat` (FastAPI) |
 | `ui.py` | Streamlit 확인 화면 (도구 호출 · 본 조각 · 글자 그대로 비율, verbatim과 나란히) |
 | `check.py` | 60문항 봇 답 받기, 문항 종류별 답 모양 · 글자 그대로 비율 · 답의 종류. `--hits`는 검색만 hit@k |
-| `judge.py` | 숫자 정답 없는 문항을 LLM으로 맞음 · 틀림 판정 |
-| `compare.py` | 두 모드 결과 비교표 · 둘 다 맞은 문항 목록 |
+| `judge.py` | 숫자 정답 없는 문항을 LLM으로 맞음 · 틀림 판정 (`--genre`) |
+| `compare.py` | 두 모드 결과 비교표 · 둘 다 맞은 문항 목록 (`--genre`, 결과 문항이 시험지에 없으면 멈춤) |
 | `make_questions.py` | 이 봇용 계산 · 결합 문항 후보 만들기 |

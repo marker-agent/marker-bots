@@ -33,10 +33,23 @@ def repeated_lines(pages: list[str], ratio: float = 0.5, min_pages: int = 5) -> 
     return {line for line, n in counts.items() if n >= need}
 
 
+PAGE_NO = re.compile(r"\s*-?\s*\d+\s*-?\s*")
+
+
 def strip_lines(text: str, drop: set[str]) -> str:
-    """drop에 있는 줄과 쪽 번호만 있는 줄을 지운다."""
-    keep = [line for line in text.splitlines() if norm(line) not in drop and not re.fullmatch(r"\s*-?\s*\d+\s*-?\s*", line)]
-    return "\n".join(keep).strip()
+    """drop에 있는 줄을 지우고, 쪽 번호 모양(숫자만 있는 줄)은 쪽 첫 줄 · 끝 줄일 때만 지운다.
+
+    가운데 있는 숫자만 있는 줄은 표 숫자 칸이라 남긴다 (PUB-D03 17쪽 `목욕장업의 영업시설 / 100 / 이하 / 50 …`).
+    """
+    lines = [line for line in text.strip().splitlines() if not norm(line) or norm(line) not in drop]
+    while lines and not norm(lines[0]):
+        lines.pop(0)
+    while lines and not norm(lines[-1]):
+        lines.pop()
+    for end in (0, -1):
+        if lines and PAGE_NO.fullmatch(lines[end]):
+            lines.pop(end)
+    return "\n".join(lines).strip()
 
 
 def exclude_pages(spec: str) -> set[int]:

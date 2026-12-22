@@ -33,6 +33,7 @@ import config  # noqa: E402
 from agent import calculate  # noqa: E402
 
 load_dotenv(config.ROOT / ".env")
+config.set_genre("finance")  # 프롬프트 · 출력 파일이 금융용이라, GENRE가 다른 장르여도 금융 조각만 읽는다 (후보 파일을 덮어쓰지 않게)
 
 MODEL = "gpt-5.4-mini"  # 문항 만들기용 (봇 답 LLM과 다른 회사, 조금 더 좋은 모델)
 RULE = re.compile(r"\d[\d,.]*\s*(?:%|퍼센트|만\s*원|억\s*원|천\s*원|원|개월|일|년|배|분의)")

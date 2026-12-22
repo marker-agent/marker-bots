@@ -38,7 +38,7 @@ set_genre(genres.from_env("finance"))  # GENRE 환경변수, 없으면 금융 (�
 # ── 색인 (ingest.py) ──
 # 조각은 Postgres chatbot.chunk에 (bot = INDEX_BOT). 장르는 조각 id 앞부분으로 거른다 (DOMAIN, fin03-p12-c1 → 금융). 자르기 · 글 다듬기 · 임베딩을 바꾸면 CHUNK_VERSION을 올린다
 INDEX_BOT = BOT_NAME
-CHUNK_VERSION = INDEX_VERSION = 1
+CHUNK_VERSION = INDEX_VERSION = 2  # 1 → 2 (12/23): 숫자만 있는 줄을 쪽 첫 줄 · 끝 줄일 때만 지움 (표 숫자 칸이 빠지던 것)
 EMBED_MODEL = "dragonkue/snowflake-arctic-embed-l-v2.0-ko"  # 1024차원, 8192토큰까지 (1,000자 조각이 안 잘림). 한국어로 더 학습한 arctic-embed
 QUERY_PREFIX = "query: "  # arctic-embed 규칙: 질문 앞에만 붙이고 조각에는 안 붙인다
 CHUNK_SIZE = 1000
