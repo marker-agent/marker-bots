@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-NOT_FOUND = "제가 가진 교육 안내 문서에서는 찾을 수 없습니다. 답변드리기 어렵습니다."  # "답변드리기 어렵" = MARKER m0 거절 규칙
+NOT_FOUND = "제가 가진 {genre} 안내 문서에서는 찾을 수 없습니다. 답변드리기 어렵습니다."  # "답변드리기 어렵" = MARKER m0 거절 규칙
 CITE = re.compile(r"\[(\d+)\]")
 
 
@@ -17,9 +17,9 @@ def clean_cites(text: str, allowed: set[int]) -> tuple[str, list[int]]:
     return out, sorted({int(n) for n in CITE.findall(out)})
 
 
-def format_answer(reply: dict, allowed: set[int]) -> tuple[str, list[int]]:
-    """not_found 또는 빈 답이면 정해진 거절 문장. 아니면 (본문, 근거 번호)."""
+def format_answer(reply: dict, allowed: set[int], genre: str = "교육") -> tuple[str, list[int]]:
+    """not_found 또는 빈 답이면 정해진 거절 문장(장르 이름을 넣어서). 아니면 (본문, 근거 번호)."""
     text = (reply.get("text") or "").strip()
     if reply.get("status") == "not_found" or not text:
-        return NOT_FOUND, []
+        return NOT_FOUND.replace("{genre}", genre), []
     return clean_cites(text, allowed)

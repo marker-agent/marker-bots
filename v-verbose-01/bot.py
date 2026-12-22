@@ -41,10 +41,15 @@ class Reply(BaseModel):
     text: str = Field(description="학생 · 학부모 · 교사에게 보여 줄 답. 문장 끝마다 근거 번호 [n]을 단다")
 
 
+class ReplyAny(Reply):  # 교육이 아닌 장르: 읽는 사람을 학생 · 학부모 · 교사로 정하지 않는다 (docstring은 LLM에 넘어가서 안 씀)
+    text: str = Field(description="질문한 사람에게 보여 줄 답. 문장 끝마다 근거 번호 [n]을 단다")
+
+
 MAP_SYSTEM = f"""아래 자료 하나를 읽고, 질문과 관련된 내용만 한국어 2~3문장으로 요약하세요.
 질문과 관련된 내용이 없으면 '{IRRELEVANT}'이라고만 쓰세요. 번호나 머리말은 붙이지 마세요."""
 
-REDUCE_SYSTEM = """너는 교육 안내 상담원이다. [요약]은 문서 조각을 하나씩 요약한 것이고, 앞의 [번호]가 근거 번호다.
+# {genre}는 부를 때 장르 이름으로 바뀐다
+REDUCE_SYSTEM = """너는 {genre} 안내 상담원이다. [요약]은 문서 조각을 하나씩 요약한 것이고, 앞의 [번호]가 근거 번호다.
 
 1. [요약]에 질문에 대한 답이 있으면 status=answer. 관련된 요약은 빠짐없이 하나씩 풀어 써서 600자 이상으로 길고 자세하게 답한다.
    - 질문에 대한 답을 먼저 쓰고, 이어서 관련 규정 · 예외 · 주의할 점 · 함께 알아 두면 좋은 내용을 덧붙인다.
@@ -134,15 +139,16 @@ def reduce(state: State) -> dict:
     if not text:  # 요약이 모두 '관련 없음' → 유료 LLM을 부르지 않고 모른다
         reply = {"status": "not_found", "text": ""}
     else:
-        out = llm().with_structured_output(Reply, include_raw=True).invoke([
-            ("system", REDUCE_SYSTEM),
+        schema = Reply if config.GENRE == "education" else ReplyAny
+        out = llm().with_structured_output(schema, include_raw=True).invoke([
+            ("system", REDUCE_SYSTEM.replace("{genre}", config.GENRE_NAME)),
             ("human", f"[요약]\n{text}\n\n[질문]\n{state['question']}"),
         ])
         parsed = out["parsed"]
         reply = parsed.model_dump() if parsed else {"status": "not_found", "text": ""}
         usage = dict(out["raw"].usage_metadata or {})
     allowed = {x["n"] for x in notes if not is_irrelevant(x["summary"])}
-    reply["final"], reply["cites"] = format_answer(reply, allowed)
+    reply["final"], reply["cites"] = format_answer(reply, allowed, config.GENRE_NAME)
     return {"reply": reply, "usage": usage}
 
 

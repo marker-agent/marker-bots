@@ -24,8 +24,9 @@ def set_genre(genre: str) -> None:
 
     DOCS_CSV: doc_id · rag_exclude_pages (교육 공식 Q&A 쪽은 색인하지 않음).
     """
-    global GENRE, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE
+    global GENRE, GENRE_NAME, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE
     GENRE = DOMAIN = genres.check(genre)
+    GENRE_NAME = genres.NAMES[genre]  # 프롬프트에 넣는 이름
     ID_PREFIX = genres.id_prefix(genre)
     p = genres.paths(genre, ROOT)  # 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외)
     DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE = p.DOC_DIR, p.PDF_DIR, p.DOCS_CSV, p.EXAM, p.OCR_CACHE
