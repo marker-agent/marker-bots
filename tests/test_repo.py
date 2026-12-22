@@ -57,6 +57,7 @@ def test_every_bot_has_post_chat():
 
 
 GOOGLE_KEY = re.compile(r"AIza[0-9A-Za-z_\-]{35}")
+NVIDIA_KEY = re.compile(r"nvapi-[0-9A-Za-z_\-]{40,}")
 
 
 def test_no_api_key_committed():
@@ -68,6 +69,6 @@ def test_no_api_key_committed():
             text = p.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        if GOOGLE_KEY.search(text):
+        if GOOGLE_KEY.search(text) or NVIDIA_KEY.search(text):
             leaked.append(str(p.relative_to(ROOT)))
     assert not leaked, f"키처럼 보이는 문자열: {leaked}"
