@@ -16,6 +16,7 @@ from common import embed_cache, genre  # noqa: E402
 def test_genres_and_prefix():
     assert genre.GENRES == {"commerce": "com", "finance": "fin", "public": "pub", "education": "edu"}
     assert genre.id_like("finance") == "fin%"
+    assert set(genre.NAMES) == set(genre.GENRES) and genre.NAMES["finance"] == "금융"
     assert genre.genre_of("edu06-p12-o2") == "education"
     assert genre.genre_of("xyz01-p1-c1") is None
     with pytest.raises(ValueError):

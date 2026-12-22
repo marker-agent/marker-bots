@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # 장르 → 조각 id 앞부분 (documents.csv doc_id 앞부분을 소문자로: COM-D01 → com01)
 GENRES = {"commerce": "com", "finance": "fin", "public": "pub", "education": "edu"}
+# 장르 → 한글 이름 (봇 프롬프트 · 화면에 넣음)
+NAMES = {"commerce": "커머스", "finance": "금융", "public": "공공", "education": "교육"}
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
