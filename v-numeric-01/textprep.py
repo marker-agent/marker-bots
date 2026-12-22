@@ -39,9 +39,25 @@ def doc_number(file_name: str) -> int:
     return int(m.group(1)) if m else 0
 
 
+def doc_key(file_name: str) -> str:
+    """'PUB-D08 소음ㆍ진동.pdf' → 'pub08' (doc_id 소문자, -d 빼고). 앞 3글자가 장르."""
+    m = re.match(r"([A-Za-z]+)-D(\d+)", file_name)
+    return f"{m.group(1).lower()}{int(m.group(2)):02d}" if m else f"pub{doc_number(file_name):02d}"
+
+
 def chunk_id(file_name: str, page: int, seq: int, ocr: bool = False) -> str:
     """팀 청크 형식 모양: pub08-p23-c1 (OCR 조각은 -o1)."""
-    return f"pub{doc_number(file_name):02d}-p{page}-{'o' if ocr else 'c'}{seq}"
+    return f"{doc_key(file_name)}-p{page}-{'o' if ocr else 'c'}{seq}"
+
+
+def exclude_pages(spec: str) -> set[int]:
+    """documents.csv rag_exclude_pages: '49-57' · '11-12' · '3,5-6' · '' → 쪽 번호 모음 (교육 공식 Q&A 쪽)."""
+    pages: set[int] = set()
+    for part in re.split(r"[,\s]+", spec or ""):
+        if part:
+            a, _, b = part.partition("-")
+            pages.update(range(int(a), int(b or a) + 1))
+    return pages
 
 
 def rrf_fuse(rankings: list[list[str]], k: int = 60) -> list[str]:

@@ -75,7 +75,7 @@ def answers(mode: str, limit: int | None, resume: Path | None) -> None:
     from bot import ask
 
     qs = [json.loads(line) for line in config.EXAM.open(encoding="utf-8") if line.strip()][:limit]
-    out_path = resume or config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{config.LLM_MODEL}-{mode}-{datetime.now():%m%d-%H%M%S}.jsonl"
+    out_path = resume or config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{config.GENRE}-{config.LLM_MODEL}-{mode}-{datetime.now():%m%d-%H%M%S}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = [json.loads(line) for line in out_path.open(encoding="utf-8")] if resume and resume.exists() else []
     counts: dict[str, Counter] = {}
@@ -110,14 +110,17 @@ def main() -> None:
     ap.add_argument("--mode", choices=config.MODES, default=config.MODE)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--resume", type=Path, help="이 결과 파일에 없는 문항만 이어서 (멈췄을 때)")
+    ap.add_argument("--genre", choices=tuple(config.GENRES), help="장르 (기본 GENRE 환경변수, 없으면 금융)")
     args = ap.parse_args()
+    if args.genre:
+        config.set_genre(args.genre)
     if args.answers:
         answers(args.mode, args.limit, args.resume)
         return
     from retrieval import PgStore
 
     store = PgStore()
-    print(f"DB 조각 {store.count()}개 (bot={config.BOT_NAME}, chunk_version={config.CHUNK_VERSION})")
+    print(f"DB 조각 {store.count()}개 (bot={config.BOT_NAME}, genre={config.GENRE}, chunk_version={config.CHUNK_VERSION})")
     qs = [json.loads(line) for line in config.EXAM.open(encoding="utf-8") if line.strip()]
     qs = [q for q in qs if q.get("gold_source") and q.get("gold_pages")]
     hits = {k: 0 for k in KS}

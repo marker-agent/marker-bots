@@ -84,6 +84,26 @@ python v-overconfident-01/check.py --answers [--mode honest] [--resume 결과.js
 - e5는 글 앞에 `passage: `(조각) · `query: `(질문)를 붙여야 제대로 동작해요. `retrieval.E5Embeddings`가 붙이고, DB `content`에는 안 붙여요. **봇에서 질문을 임베딩할 때도 꼭 `query: `를 붙여 주세요** (`PgStore.search`를 쓰면 자동).
 - 임베딩 · 자르기 · 제목을 한꺼번에 바꿔서, 점수를 다른 봇과 비교해 "e5 덕분"이라고 말할 수는 없어요. 비교는 이 봇 안에서만 해요.
 
+### 장르 (4장르 색인, 12/22)
+
+기본 장르는 금융(처음 만든 장르)이에요. 장르는 `GENRE` 환경변수(`.env` 또는 `GENRE=commerce python ...`)나 스크립트의 `--genre`로 골라요. 검색은 조각 id 앞 3글자(`com` · `fin` · `pub` · `edu`)로 그 장르 조각만 봐요 (`common/genre.py`, 12/21 회의 결정). e5 · 400자 · 문서 제목은 장르와 상관없이 그대로예요.
+
+```bash
+python v-overconfident-01/ingest.py --genre all         # 4장르 차례로 (장르마다 이 봇 · 그 장르 조각만 지우고 다시)
+python v-overconfident-01/check.py --genre education    # 장르별 검색 hit@k
+cd v-overconfident-01 && GENRE=commerce uvicorn app:app --port 8015   # 봇을 커머스로
+```
+
+| 장르 | 조각 | hit@1 | hit@5 | hit@10 |
+| --- | ---: | ---: | ---: | ---: |
+| 커머스 | 2,664 | 67% | 97% | 100% |
+| 금융 (16개) | 1,383 | 42% | 81% | 94% |
+| 공공 | 1,219 | 69% | 100% | 100% |
+| 교육 | 3,173 | 58% | 86% | 94% |
+
+- 튜닝 시험지 1주차(장르마다 정답 쪽이 있는 36문항), e5 벡터 검색만 (LLM 없이).
+- 금융 조각은 그대로라 `chunk_version`은 1 그대로예요. 새 장르 임베딩은 CPU로 약 2시간 20분 (7,056조각).
+
 ### 설정
 
 | 항목 | 값 |

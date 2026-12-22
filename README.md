@@ -51,10 +51,10 @@ S `v-supreme-01` · N `v-numeric-01` · V `v-verbose-01` · T `v-table-01` · O 
 | 봇 | 필요한 장르 | 지금 (12/22) |
 | --- | --- | --- |
 | S | 공공 · 커머스 · 금융 | 공공 |
-| N | 공공 · 교육 · 금융 | 공공 |
-| V | 교육 · 공공 · 커머스 | 교육 |
+| N | 공공 · 교육 · 금융 | 4장르 ✅ |
+| V | 교육 · 공공 · 커머스 | 4장르 ✅ |
 | T | 커머스 · 공공 · 교육 | 4장르 ✅ |
-| O | 금융 · 커머스 · 공공 | 금융 |
+| O | 금융 · 커머스 · 공공 | 4장르 ✅ |
 | P | 교육 · 금융 | 아직 (12/29) |
 
 **봇이 지킬 모양** (MARKER가 이렇게 불러요, 기준은 marker [data-format.md](https://github.com/marker-agent/marker/blob/dev/docs/data-format.md)):

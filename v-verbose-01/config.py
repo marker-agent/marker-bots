@@ -8,22 +8,35 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOT_NAME = "v-verbose-01"
-DOMAIN = "education"
+sys.path.insert(0, str(ROOT))
+from common import genre as genres  # noqa: E402
 
-# ── 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외) ──
-DOC_DIR = ROOT / "data" / "hf" / "marker-rag-dec2026-education"
-PDF_DIR = DOC_DIR / "pdfs"
-DOCS_CSV = DOC_DIR / "documents.csv"  # doc_id · rag_exclude_pages (교육 공식 Q&A 쪽은 색인하지 않음)
-EXAM = ROOT / "data" / "hf" / "marker-exam-tuning" / "week1" / "education.jsonl"
-OCR_CACHE = ROOT / "data" / "ocr-cache" / "dec2026-education"
+BOT_NAME = "v-verbose-01"
+GENRES = genres.GENRES
+
+
+def set_genre(genre: str) -> None:
+    """장르와 장르별 문서 · 시험지 위치를 정한다 (common/genre.py). 4장르를 미리 색인해 두고 하나를 골라 쓴다.
+
+    DOCS_CSV: doc_id · rag_exclude_pages (교육 공식 Q&A 쪽은 색인하지 않음).
+    """
+    global GENRE, DOMAIN, ID_PREFIX, DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE
+    GENRE = DOMAIN = genres.check(genre)
+    ID_PREFIX = genres.id_prefix(genre)
+    p = genres.paths(genre, ROOT)  # 문서 · 시험지 (팀 HF에서 받은 것, data/는 git 제외)
+    DOC_DIR, PDF_DIR, DOCS_CSV, EXAM, OCR_CACHE = p.DOC_DIR, p.PDF_DIR, p.DOCS_CSV, p.EXAM, p.OCR_CACHE
+
+
+set_genre(genres.from_env("education"))  # GENRE 환경변수, 없으면 교육 (처음 만든 장르)
+VEC_CACHE = ROOT / "data" / "chunks" / "kure-pypdf.vec.jsonl"  # 임베딩 캐시 (v-numeric-01과 같이 씀, common/embed_cache.py)
 
 # ── 색인 ──
 # 조각은 Postgres chatbot.chunk에 (bot = BOT_NAME). 자르기 · 글 다듬기를 바꾸면 버전을 올린다
-CHUNK_VERSION = 1
+CHUNK_VERSION = 1  # 4장르 색인(12/22)은 교육 조각이 그대로라 버전 유지
 EMBED_MODEL = "nlpai-lab/KURE-v1"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100

@@ -10,12 +10,16 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from common import genre as genres  # noqa: E402
+
 BOT_NAME = "v-table-01"
 # ── 장르 ──
-GENRES = {"commerce": "com", "finance": "fin", "public": "pub", "education": "edu"}  # 장르 → 조각 id 앞부분 (COM-D01 → com01)
+GENRES = genres.GENRES  # 장르 → 조각 id 앞부분 (COM-D01 → com01). 모든 봇이 같이 씀 (common/genre.py, 12/21 회의)
 
 
 def set_genre(genre: str) -> None:
