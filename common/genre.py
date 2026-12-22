@@ -22,6 +22,21 @@ ROOT = Path(__file__).resolve().parent.parent
 GENRES = {"commerce": "com", "finance": "fin", "public": "pub", "education": "edu"}
 
 
+def load_env(path: Path = ROOT / ".env") -> None:
+    """.env를 환경변수로 (이미 있는 값은 그대로). config가 import될 때 GENRE를 읽으므로 그 전에 불러야 한다.
+
+    python-dotenv가 없으면(테스트 · CI) 건너뛴다.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(path, override=False)
+
+
+load_env()  # bot.py의 load_dotenv보다 config import가 먼저라서 여기서 .env의 GENRE를 읽어 둔다
+
+
 def check(genre: str) -> str:
     if genre not in GENRES:
         raise ValueError(f"GENRE는 {tuple(GENRES)} 중 하나: {genre!r}")

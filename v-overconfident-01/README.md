@@ -91,7 +91,7 @@ python v-overconfident-01/check.py --answers [--mode honest] [--resume 결과.js
 ```bash
 python v-overconfident-01/ingest.py --genre all         # 4장르 차례로 (장르마다 이 봇 · 그 장르 조각만 지우고 다시)
 python v-overconfident-01/check.py --genre education    # 장르별 검색 hit@k
-GENRE=commerce python v-overconfident-01/app.py         # 봇을 커머스로
+cd v-overconfident-01 && GENRE=commerce uvicorn app:app --port 8015   # 봇을 커머스로
 ```
 
 | 장르 | 조각 | hit@1 | hit@5 | hit@10 |

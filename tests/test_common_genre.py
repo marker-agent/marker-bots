@@ -37,6 +37,18 @@ def test_from_env(monkeypatch):
     assert genre.from_env("education") == "commerce"
 
 
+def test_load_env_reads_genre_without_override(monkeypatch, tmp_path):
+    pytest.importorskip("dotenv")
+    env = tmp_path / ".env"
+    env.write_text("GENRE=public\n", encoding="utf-8")
+    monkeypatch.delenv("GENRE", raising=False)
+    genre.load_env(env)
+    assert genre.from_env("education") == "public"
+    monkeypatch.setenv("GENRE", "finance")  # 셸에서 준 값이 .env보다 먼저
+    genre.load_env(env)
+    assert genre.from_env("education") == "finance"
+
+
 def test_embed_cache_reuses_and_skips_broken(tmp_path):
     path = tmp_path / "c.vec.jsonl"
     calls = []

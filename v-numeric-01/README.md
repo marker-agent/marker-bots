@@ -84,7 +84,7 @@ cd v-numeric-01 && uvicorn app:app --port 8012   # POST /chat
 ```bash
 python v-numeric-01/ingest.py --genre all       # 4장르 차례로 (장르마다 이 봇 · 그 장르 조각만 지우고 다시)
 python v-numeric-01/ingest.py --genre finance   # 한 장르만
-GENRE=finance python v-numeric-01/app.py        # 봇을 금융으로
+cd v-numeric-01 && GENRE=finance uvicorn app:app --port 8012   # 봇을 금융으로
 ```
 
 | 장르 | 조각 | hit@1 | hit@5 | hit@10 |
