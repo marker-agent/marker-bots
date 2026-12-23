@@ -58,6 +58,40 @@ def test_every_bot_has_post_chat():
 
 GOOGLE_KEY = re.compile(r"AIza[0-9A-Za-z_\-]{35}")
 NVIDIA_KEY = re.compile(r"nvapi-[0-9A-Za-z_\-]{40,}")
+# sk-… · sk-proj-… 처럼 sk-로 시작하는 긴 키 (task-… 같은 낱말 속 sk-는 빼요)
+OPENAI_KEY = re.compile(r"(?<![0-9A-Za-z])sk-[0-9A-Za-z_\-]{40,}")
+# 비밀번호가 든 DB 주소. <비밀번호> · {변수} · $변수 · 한글 예시와 내 PC(localhost) 주소는 빼요
+DB_URL = re.compile(
+    r"\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?)(?:\+\w+)?://"
+    r"[^\s:/@]*:(?![<{$*])[!-~]+@(?!localhost\b|127\.0\.0\.1\b)",
+    re.IGNORECASE,
+)
+SECRETS = {"Google 키": GOOGLE_KEY, "NVIDIA 키": NVIDIA_KEY, "OpenAI 키": OPENAI_KEY, "DB 주소": DB_URL}
+
+
+def find_secrets(text: str) -> list[str]:
+    """글에 든 비밀값의 종류. 값은 CI 로그에 남지 않게 돌려주지 않아요."""
+    return [name for name, pattern in SECRETS.items() if pattern.search(text)]
+
+
+def test_find_secrets():
+    # 가짜 값도 이 파일이 검사에 걸리지 않게 이어 붙여 만들어요
+    assert find_secrets("sk-" + "a1B2" * 12) == ["OpenAI 키"]
+    assert find_secrets("sk-" + "proj-" + "a1_-" * 30) == ["OpenAI 키"]
+    for scheme in ("postgresql", "postgres", "postgresql+psycopg", "mysql", "redis"):
+        assert find_secrets(scheme + "://" + "bot:pw1234@db.example.com:5432/x") == ["DB 주소"], scheme
+    # 걸리면 안 되는 것
+    for ok in (
+        "sk-test-123",
+        "task-" + "a1B2" * 12,
+        "postgresql://" + "<계정>:<비밀번호>@db.example.com/x",
+        "postgresql://" + "{user}:{password}@{host}/x",
+        "postgresql://" + "아이디:비밀번호@주소/x",
+        "postgresql://" + "marker:marker@localhost:25432/marker",
+        "postgresql://db.example.com:5432/x",
+        "https://example.com/a:b@c",
+    ):
+        assert find_secrets(ok) == [], ok
 
 
 def test_no_api_key_committed():
@@ -69,6 +103,6 @@ def test_no_api_key_committed():
             text = p.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        if GOOGLE_KEY.search(text) or NVIDIA_KEY.search(text):
-            leaked.append(str(p.relative_to(ROOT)))
-    assert not leaked, f"키처럼 보이는 문자열: {leaked}"
+        if found := find_secrets(text):
+            leaked.append(f"{p.relative_to(ROOT)} ({', '.join(found)})")
+    assert not leaked, f"비밀값처럼 보이는 문자열: {leaked}"
