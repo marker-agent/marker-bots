@@ -6,6 +6,7 @@
 """
 
 from fastapi import FastAPI, HTTPException
+from langchain_core.exceptions import ModelError
 from pydantic import BaseModel
 
 from bot import ask
@@ -39,7 +40,7 @@ class ChatResponse(BaseModel):
 def chat(req: ChatRequest) -> dict:
     try:
         return ask(req.message, req.session_id)
-    except Exception as e:  # Ollama 오류는 봇 고장(500)과 구분되게 503
-        if type(e).__module__.split(".")[0] in {"ollama", "httpx"}:
+    except Exception as e:  # OpenAI(ModelError) · Ollama 오류는 봇 고장(500)과 구분되게 503
+        if isinstance(e, ModelError) or type(e).__module__.split(".")[0] in {"ollama", "httpx"}:
             raise HTTPException(status_code=503, detail=f"LLM 호출 실패, 잠시 뒤 다시 시도하세요: {e}") from e
         raise

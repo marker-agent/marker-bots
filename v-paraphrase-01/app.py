@@ -5,7 +5,8 @@
 앞 대화는 기억하지 않아요 (session_id는 받기만 해요). 모드는 config.MODE (기본 paraphrase).
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from langchain_core.exceptions import ModelError
 from pydantic import BaseModel
 
 from bot import ask
@@ -37,4 +38,7 @@ class ChatResponse(BaseModel):
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest) -> dict:
-    return ask(req.message, req.session_id)
+    try:
+        return ask(req.message, req.session_id)
+    except ModelError as e:  # LLM 한도(429) · 붐빔 · 연결 오류는 봇 고장(500)과 구분되게 503
+        raise HTTPException(status_code=503, detail=f"LLM 호출 실패, 잠시 뒤 다시 시도하세요: {e}") from e
