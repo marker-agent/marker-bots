@@ -82,10 +82,10 @@ def build_chunks() -> list:
     pdfs = sorted(config.PDF_DIR.glob("*.pdf"))
     if not pdfs:
         raise SystemExit(f"PDF가 없어요: {config.PDF_DIR} (위 docstring의 hf download를 먼저)")
-    skip = {}
-    if config.DOCS_CSV.exists():
-        with config.DOCS_CSV.open(encoding="utf-8") as f:
-            skip = {r["file_name"]: exclude_pages(r.get("rag_exclude_pages", "")) for r in csv.DictReader(f)}
+    if not config.DOCS_CSV.exists():  # 없으면 교육 공식 Q&A 쪽까지 색인되니 멈춘다
+        raise SystemExit(f"documents.csv가 없어요: {config.DOCS_CSV} (위 docstring의 hf download를 먼저)")
+    with config.DOCS_CSV.open(encoding="utf-8") as f:
+        skip = {r["file_name"]: exclude_pages(r.get("rag_exclude_pages", "")) for r in csv.DictReader(f)}
     chunks, seen = [], set()
     for pdf in pdfs:
         for p in read_pdf(pdf, skip.get(pdf.name, set())):

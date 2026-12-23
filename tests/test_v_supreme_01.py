@@ -94,3 +94,15 @@ def test_genre_switch_and_prompts():
         assert config.PDF_DIR.parent.name == f"marker-rag-dec2026-{genre}"
     src = (BOT / "bot.py").read_text(encoding="utf-8")
     assert '공공 안내' not in src and src.count('.replace("{genre}", config.GENRE_NAME)') == 2
+
+
+def test_strip_lines_keeps_number_cells_in_middle():
+    page = "12\n내용연수\n스커트\n3\n4\n4\n일수\n365\n- 13 -"
+    assert textprep.strip_lines(page, set()) == "내용연수\n스커트\n3\n4\n4\n일수\n365"  # 첫 줄 · 끝 줄 쪽 번호만 지움
+
+
+def test_doc_key_rejects_unknown_file_name():
+    import pytest
+
+    with pytest.raises(ValueError):
+        textprep.doc_key("이커머스 솔루션 소개자료.pdf")  # 예전엔 pub00으로 공공에 섞임

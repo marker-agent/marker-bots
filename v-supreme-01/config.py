@@ -32,7 +32,7 @@ VEC_CACHE = ROOT / "data" / "chunks" / "v-supreme-01.vec.jsonl"
 
 # ── 색인 ──
 # 조각은 Postgres chatbot.chunk에 (bot = BOT_NAME). 자르기 · 글 다듬기를 바꾸면 버전을 올린다
-CHUNK_VERSION = 1  # 장르 추가(12/22)는 공공 조각이 그대로라 버전 유지
+CHUNK_VERSION = 2  # 2: 숫자만 있는 줄은 쪽 첫 줄 · 끝 줄일 때만 지움 (표 숫자 칸 살리기, 12/23 #125 리뷰)
 EMBED_MODEL = "nlpai-lab/KURE-v1"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100

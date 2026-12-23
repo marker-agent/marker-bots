@@ -146,7 +146,7 @@ class HybridSearch:
         self.store = store or PgStore()
         docs = self.store.all_docs()
         if not docs:
-            raise RuntimeError(f"색인이 비어 있어요. 먼저 `python {config.BOT_NAME}/ingest.py`를 돌려 주세요.")
+            raise RuntimeError(f"색인이 비어 있어요. 먼저 `python {config.BOT_NAME}/ingest.py --genre {config.GENRE}`를 돌려 주세요.")
         self.docs = {d.id: d for d in docs}
         self.ids = list(self.docs)
         self.bm25 = BM25Okapi([tokenize(self.docs[i].page_content) for i in self.ids])
