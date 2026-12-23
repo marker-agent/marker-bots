@@ -43,7 +43,7 @@ with st.sidebar:
     ex = examples()
     pick = st.selectbox("예시 질문 (계산 · 합치기)", ["(직접 입력)", *ex])
     st.caption(f"LLM {config.LLM_MODEL} · 분당 {config.LLM_RPM}번 · 최대 {config.MAX_STEPS}단계 · "
-               f"색인 {config.INDEX_BOT} v{config.INDEX_VERSION} (빌려 씀)")
+               f"색인 {config.INDEX_BOT} v{config.INDEX_VERSION} · 장르 {config.GENRE_KO[config.DOMAIN]}")
 
 st.title("의역 봇 (v-paraphrase-01)")
 st.caption("에이전트가 search · read_page · calculate 도구를 골라 쓰며 답을 찾아요 (ReAct, 최대 5단계). "

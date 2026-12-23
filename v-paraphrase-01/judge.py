@@ -7,6 +7,7 @@
 
 실행 (레포 맨 위에서):
     python v-paraphrase-01/judge.py data/check/<결과>.jsonl [<결과2>.jsonl ...]
+    python v-paraphrase-01/judge.py --genre education data/check/<교육 결과>.jsonl   # 결과를 낸 장르와 맞춰서 (check.py처럼)
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from dotenv import load_dotenv  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 import config  # noqa: E402
+from common import genre as genres  # noqa: E402
 from check import behavior, questions  # noqa: E402
 
 load_dotenv(config.ROOT / ".env")
@@ -55,7 +57,10 @@ def judge(client, row: dict) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("files", type=Path, nargs="+")
+    genres.add_arg(ap)
     args = ap.parse_args()
+    if args.genre:
+        config.set_genre(args.genre)
     from openai import OpenAI
 
     client = OpenAI()
@@ -63,8 +68,11 @@ def main() -> None:
     for path in args.files:
         rows = [json.loads(line) for line in path.open(encoding="utf-8")]
         n = 0
+        missing = [row["id"] for row in rows if row["id"] not in qs]
+        if missing:
+            print(f"{path.name}: {config.GENRE} 시험지에 없는 문항 {len(missing)}개는 건너뜀 (--genre를 결과 장르와 맞춰 주세요): {missing[:3]}")
         for row in rows:
-            if "judge" in row or behavior(qs[row["id"]], {"answer": row["answer"], "meta": row}) != NO_NUM:
+            if row["id"] not in qs or "judge" in row or behavior(qs[row["id"]], {"answer": row["answer"], "meta": row}) != NO_NUM:
                 continue
             row["judge"] = judge(client, row)
             n += 1

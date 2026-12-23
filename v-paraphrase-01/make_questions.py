@@ -5,7 +5,7 @@
 - 합치기형: 같은 문서의 서로 다른 쪽 조각 두 개 → 두 조각을 다 봐야 답이 나오는 질문.
   각 조각에서 쓴 근거 글(span_a · span_b)이 그 조각에 글자 그대로 있는지 코드로 확인한다.
 - 정답은 문서에 글자 그대로는 없어야 한다 (의역 · 계산 · 합치기로만 나오는 답). 질문은 시험지가 아니라 문서에서 만든다.
-- 조각은 v-table-01 버전 6 금융 조각을 DB에서 읽는다 (임베딩 안 씀).
+- 조각은 이 봇 색인의 금융 조각을 DB에서 읽는다 (임베딩 안 씀). 12/21 week2 시험지는 그 전에 빌려 쓰던 v-table-01 버전 6 조각으로 만들었다.
 - 결과 (data/는 git 제외):
     data/check/v-paraphrase-01-extra-cand.jsonl   후보 (시험지 모양 + kind · derivation · chunk_ids)
     data/check/v-paraphrase-01-extra-cand.md      사람이 훑어볼 확인표
@@ -33,6 +33,7 @@ import config  # noqa: E402
 from agent import calculate  # noqa: E402
 
 load_dotenv(config.ROOT / ".env")
+config.set_genre("finance")  # 프롬프트 · 출력 파일이 금융용이라, GENRE가 다른 장르여도 금융 조각만 읽는다 (후보 파일을 덮어쓰지 않게)
 
 MODEL = "gpt-5.4-mini"  # 문항 만들기용 (봇 답 LLM과 다른 회사, 조금 더 좋은 모델)
 RULE = re.compile(r"\d[\d,.]*\s*(?:%|퍼센트|만\s*원|억\s*원|천\s*원|원|개월|일|년|배|분의)")

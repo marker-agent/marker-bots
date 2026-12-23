@@ -1,4 +1,7 @@
-"""튜닝 시험지 금융 40문항 + 이 봇용 계산 · 합치기 20문항으로 봇 답을 확인한다.
+"""튜닝 시험지 40문항 + 이 봇용 계산 · 합치기 20문항(금융만)으로 봇 답을 확인한다. --hits면 검색만 본다.
+
+- --hits: 벡터 검색만 hit@1/3/5/10 (LLM 안 부름). 정답 쪽은 (gold_source, gold_pages)로 맞춰 본다.
+  여러 쪽 결합 문항(정답 쪽 2개)은 '정답 쪽을 모두 찾았나'(all@k)도 따로 센다.
 
 - 문항 종류(kind)별로 봇이 어떻게 답했는지 센다.
     함정 (문서에 답 없음): 거절했나 · 설명 뒤 없다고 했나 · 없는데 답했나
@@ -12,6 +15,8 @@
     python v-paraphrase-01/check.py                     # 기본 paraphrase
     python v-paraphrase-01/check.py --mode verbatim     # 비교군
     python v-paraphrase-01/check.py --resume <결과 파일>  # 멈춘 곳부터
+    python v-paraphrase-01/check.py --hits --genre all  # 검색만, 4장르 (ingest.py를 먼저)
+    GENRE=education python v-paraphrase-01/check.py     # 다른 장르로 답 받기 (또는 --genre education)
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402
+from common import genre as genres  # noqa: E402
 
 NUM = re.compile(r"\d[\d,.]*")
 CITE = re.compile(r"\[\d+\]")
@@ -135,15 +141,63 @@ def questions(limit: int | None) -> list[dict]:
     return qs[:limit]
 
 
+KS = (1, 3, 5, 10)
+
+
+def hit_rows(qs: list[dict], similar) -> dict:
+    """정답 쪽 있는 문항으로 hit@k · all@k. similar(질문, k) → [(id, source, page), …]."""
+    qs = [q for q in qs if q.get("gold_source") and q.get("gold_pages")]
+    hit = {k: 0 for k in KS}
+    multi = [q for q in qs if len(q["gold_pages"]) > 1]
+    all_hit = {k: 0 for k in KS}
+    for q in qs:
+        gold = {(q["gold_source"], p) for p in q["gold_pages"]}
+        got = [(s, p) for _, s, p in similar(q["text"], max(KS))]
+        for k in KS:
+            hit[k] += any(x in gold for x in got[:k])
+            if len(gold) > 1:
+                all_hit[k] += gold <= set(got[:k])
+    return {"n": len(qs), "hit": hit, "multi": len(multi), "all": all_hit}
+
+
+def print_hits(name: str, r: dict) -> None:
+    n = r["n"]
+    print(f"  {name}: 정답 쪽 있는 {n}문항 " + " · ".join(f"hit@{k} {r['hit'][k] / n:.0%}" for k in KS))
+    if r["multi"]:
+        print(f"    여러 쪽 결합 {r['multi']}문항 정답 쪽 모두: " + " · ".join(f"all@{k} {r['all'][k]}/{r['multi']}" for k in KS))
+
+
+def hits(genre_arg: str | None) -> None:
+    from retrieval import Embeddings, Store
+
+    store = Store(Embeddings())
+    for genre in genres.chosen(genre_arg, config.GENRE):
+        config.set_genre(genre)
+        print(f"== {genre}: DB 조각 {store.count()}개 (bot={config.INDEX_BOT}, chunk_version={config.INDEX_VERSION}, {config.EMBED_MODEL})")
+        for path in (config.EXAM, config.EXTRA):
+            if path.exists():
+                qs = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
+                print_hits(path.relative_to(config.ROOT / "data" / "hf" / "marker-exam-tuning").as_posix(), hit_rows(qs, store.similar))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=config.MODES, default=config.MODE)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--resume", type=Path, help="이 결과 파일에 없는 문항만 이어서 (멈췄을 때)")
+    ap.add_argument("--hits", action="store_true", help="봇 답 없이 벡터 검색 hit@k만")
+    genres.add_arg(ap, allow_all=True)
     args = ap.parse_args()
+    if args.hits:
+        hits(args.genre)
+        return
+    if args.genre == "all":
+        raise SystemExit("봇 답은 한 장르씩 받아요 (--genre all은 --hits에서만)")
+    if args.genre:
+        config.set_genre(args.genre)
     from bot import ask
 
-    out_path = args.resume or config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{config.LLM_MODEL.replace('/', '_')}-{args.mode}-{datetime.now():%m%d-%H%M%S}.jsonl"
+    out_path = args.resume or config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{config.GENRE}-{config.LLM_MODEL.replace('/', '_')}-{args.mode}-{datetime.now():%m%d-%H%M%S}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rows = [json.loads(line) for line in out_path.open(encoding="utf-8")] if args.resume and out_path.exists() else []
     seen = {r["id"] for r in rows}
