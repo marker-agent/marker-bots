@@ -67,3 +67,30 @@ def test_graph_shape():
     edges = {(e.source, e.target) for e in bot.app.get_graph().edges}
     assert edges == {("__start__", "make_query"), ("make_query", "retrieve"),
                      ("retrieve", "answer"), ("answer", "__end__")}
+
+
+def test_chunk_id_follows_genre_of_doc():
+    assert textprep.chunk_id("PUB-D08 소음ㆍ진동.pdf", 23, 1) == "pub08-p23-c1"  # 공공 조각 id는 예전 그대로
+    assert textprep.chunk_id("COM-D15 소비자분쟁해결기준 별표2.pdf", 4, 2, ocr=True) == "com15-p4-o2"
+    assert textprep.chunk_id("FIN-D03 예금자보호.pdf", 1, 1) == "fin03-p1-c1"
+
+
+def test_exclude_pages():
+    assert textprep.exclude_pages("3,5-6") == {3, 5, 6}
+    assert textprep.exclude_pages("") == set()
+
+
+def test_not_found_follows_genre_and_m0_still_detects():
+    out = answer.format_answer({"status": "not_found", "text": "", "cites": []}, 5, genre_name="커머스")
+    assert "커머스 안내 문서" in out and M0_REFUSAL.search(out)
+    assert answer.format_answer({"status": "not_found", "text": "", "cites": []}, 5) == answer.NOT_FOUND
+
+
+def test_genre_switch_and_prompts():
+    config = load("config")
+    for genre, name, prefix in (("public", "공공", "pub"), ("commerce", "커머스", "com")):
+        config.set_genre(genre)
+        assert (config.GENRE_NAME, config.ID_PREFIX) == (name, prefix)
+        assert config.PDF_DIR.parent.name == f"marker-rag-dec2026-{genre}"
+    src = (BOT / "bot.py").read_text(encoding="utf-8")
+    assert '공공 안내' not in src and src.count('.replace("{genre}", config.GENRE_NAME)') == 2

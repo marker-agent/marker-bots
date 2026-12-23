@@ -1,4 +1,4 @@
-"""공공 봇 (v-supreme-01) API: POST /chat
+"""모범생 봇 (v-supreme-01) API: POST /chat
 
 실행 (이 폴더에서, .env에 GOOGLE_API_KEY, 먼저 ingest.py):
     uvicorn app:app --port 8011
@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from bot import ask
 
-app = FastAPI(title="v-supreme-01 (공공 봇)")
+app = FastAPI(title="v-supreme-01 (모범생 봇)")
 
 
 class ChatRequest(BaseModel):

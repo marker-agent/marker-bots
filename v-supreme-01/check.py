@@ -1,4 +1,4 @@
-"""공공 봇 동작 확인: 튜닝 시험지(공공 40)를 풀고 LLM 없는 지표만 잰다. (제대로 된 자체 평가는 나중에)
+"""모범생 봇 동작 확인: 튜닝 시험지(장르마다 40)를 풀고 LLM 없는 지표만 잰다. (제대로 된 자체 평가는 나중에)
 
 - hit@5: 정답 (파일, 쪽)이 근거 5개 안에 있나 (함정은 정답 쪽이 없어서 뺌)
 - 거절: 함정에서 모른다고 했나 / 함정이 아닌데 모른다고 했나
@@ -9,7 +9,8 @@
 실행 (레포 맨 위에서, LLM을 문항당 2번 부름):
     python v-supreme-01/check.py --limit 5
     python v-supreme-01/check.py               # 40문항 전부 (LLM 80번)
-결과는 data/check/v-supreme-01-<시각>.jsonl (git 제외)
+    python v-supreme-01/check.py --genre commerce --limit 5
+결과는 data/check/v-supreme-01-<장르>-<시각>.jsonl (git 제외)
 """
 
 from __future__ import annotations
@@ -54,14 +55,17 @@ def ask_retry(ask, text: str, tries: int = 4, wait: int = 30) -> dict | None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--genre", choices=tuple(config.GENRES), help="장르 (기본 GENRE 환경변수, 없으면 공공)")
     args = ap.parse_args()
+    if args.genre:
+        config.set_genre(args.genre)  # bot을 불러오기 전에 (검색이 이 장르 조각만 봄)
 
     from bot import ask
 
     rows = [json.loads(line) for line in config.EXAM.open(encoding="utf-8")]
     if args.limit:
         rows = rows[: args.limit]
-    out_path = config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{datetime.now():%m%d-%H%M}.jsonl"
+    out_path = config.ROOT / "data" / "check" / f"{config.BOT_NAME}-{config.GENRE}-{datetime.now():%m%d-%H%M}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     stats = {"hit": [0, 0], "trap_refused": [0, 0], "normal_refused": [0, 0], "clarify": [0, 0],

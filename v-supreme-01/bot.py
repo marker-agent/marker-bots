@@ -1,4 +1,4 @@
-"""공공 봇 (v-supreme-01): 민원인 질문에 공공 문서로 답한다. LangGraph.
+"""모범생 봇 (v-supreme-01): 민원인 질문에 장르(GENRE) 문서로 답한다. LangGraph.
 
 흐름 (질문당 LLM 2번):
     검색어 만들기 (LLM) → 검색 (KURE + BM25 → 리랭커 → 5개) → 답하기 (LLM)
@@ -47,15 +47,16 @@ class Reply(BaseModel):
     cites: list[int] = Field(description="답에 쓴 자료 번호 (1~5). not_found면 빈 목록")
 
 
-QUERY_SYSTEM = """너는 공공 안내 문서 검색어를 만드는 도구다.
+# {genre}는 부를 때 장르 이름으로 바뀐다 (config.GENRE_NAME)
+QUERY_SYSTEM = """너는 {genre} 안내 문서 검색어를 만드는 도구다.
 1. [앞 대화]가 있으면 지금 질문이 가리키는 대상(제도 · 시설 · 사람)을 채워 넣어 혼자 읽어도 뜻이 통하게 한다.
-2. 공공 안내 문서는 법령 · 행정 문서의 말투로 쓰여 있다. 민원인의 말을 그 말투로 바꾼 표현을 덧붙인다.
+2. {genre} 안내 문서는 법령 · 행정 문서의 말투로 쓰여 있다. 민원인의 말을 그 말투로 바꾼 표현을 덧붙인다.
    - 생활 속 이름 · 줄임말 · 상표 같은 이름은 법령에서 부르는 정식 이름으로
    - "괜찮아요?", "얼마까지?" 같은 물음은 "기준 · 허용기준 · 금액 · 기간 · 대상 · 의무 · 신고 · 처벌" 같은 항목 이름으로
    - 누가(대상) · 무엇을(행위 · 물건) · 무엇이 궁금한지(기준 · 절차 · 금액)가 모두 들어가게
 3. 질문에 있는 숫자 · 장소 · 기간은 그대로 둔다. 질문에 없는 조건이나 답을 지어내지 않는다. 검색어 한 줄만 낸다."""
 
-ANSWER_SYSTEM = """너는 민원인에게 공공 안내 문서로 답하는 상담원이다. [자료]에 있는 내용으로만 답한다.
+ANSWER_SYSTEM = """너는 민원인에게 {genre} 안내 문서로 답하는 상담원이다. [자료]에 있는 내용으로만 답한다.
 
 반드시 지킬 규칙:
 1. [자료]에 답이 있으면 status=answer. 질문이 묻는 값(숫자 · 기준 · 이름)을 첫 문장에 쓴다.
@@ -120,7 +121,7 @@ def format_context(hits: list) -> str:
 # ── 노드 ──
 def make_query(state: State) -> dict:
     q: Query = llm().with_structured_output(Query).invoke([
-        ("system", QUERY_SYSTEM),
+        ("system", QUERY_SYSTEM.replace("{genre}", config.GENRE_NAME)),
         ("human", f"[앞 대화]\n{history_text(state['messages'])}\n\n[질문]\n{state['question']}"),
     ])
     return {"query": q.query.strip() or state["question"]}
@@ -136,12 +137,12 @@ def answer(state: State) -> dict:
         reply = {"status": "not_found", "text": "", "cites": []}
     else:
         r: Reply = llm().with_structured_output(Reply).invoke([
-            ("system", ANSWER_SYSTEM),
+            ("system", ANSWER_SYSTEM.replace("{genre}", config.GENRE_NAME)),
             ("human", f"[앞 대화]\n{history_text(state['messages'])}\n\n[자료]\n{format_context(hits)}\n\n"
                       f"[질문]\n{state['question']}"),
         ])
         reply = r.model_dump()
-    reply["final"] = format_answer(reply, n_sources=len(hits))
+    reply["final"] = format_answer(reply, n_sources=len(hits), genre_name=config.GENRE_NAME)
     return {"reply": reply, "messages": [AIMessage(reply["final"])]}
 
 
@@ -169,8 +170,8 @@ def ask(question: str, session_id: str | None = None) -> dict:
             "configurable": {"thread_id": thread},
             # LangSmith: 봇 이름 · LLM으로 거르고, 같은 대화는 thread_id로 묶어 보기
             "run_name": config.BOT_NAME,
-            "tags": [f"bot={config.BOT_NAME}", f"llm={config.LLM_MODEL}"],
-            "metadata": {"bot": config.BOT_NAME, "llm": config.LLM_MODEL, "thread_id": thread},
+            "tags": [f"bot={config.BOT_NAME}", f"llm={config.LLM_MODEL}", f"genre={config.GENRE}"],
+            "metadata": {"bot": config.BOT_NAME, "llm": config.LLM_MODEL, "genre": config.GENRE, "thread_id": thread},
         },
     )
     reply, hits = out["reply"], out["hits"]
