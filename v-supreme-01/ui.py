@@ -1,4 +1,4 @@
-"""공공 봇 확인 화면 (개발용): 대화 → 답 · 상태 · 검색어 · 근거 5개와 리랭커 점수.
+"""모범생 봇 확인 화면 (개발용): 대화 → 답 · 상태 · 검색어 · 근거 5개와 리랭커 점수.
 
 실행 (레포 맨 위에서): streamlit run v-supreme-01/ui.py
 """
@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="공공 봇 (v-supreme-01)", layout="wide")
+import config  # noqa: E402
+
+st.set_page_config(page_title="모범생 봇 (v-supreme-01)", layout="wide")
 
 
 @st.cache_resource
@@ -23,7 +25,7 @@ def load_bot():
     return bot
 
 
-st.title("공공 봇")
+st.title(f"모범생 봇 · {config.GENRE_NAME}")
 st.caption("검색어 만들기 → KURE + BM25 → 리랭커 → 답 (근거 번호 · 되묻기 · 모른다). 앞 대화를 기억해요")
 if "sid" not in st.session_state or st.sidebar.button("새 대화"):
     st.session_state.sid = uuid.uuid4().hex

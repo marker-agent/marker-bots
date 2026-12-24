@@ -1,8 +1,8 @@
 # 모범생 봇 (v-supreme-01, 예전 이름 v-public-01)
 
-> 일부러 망가뜨리지 않은 **모범생 기준** 봇이에요. 특징 **7 (앞 대화 기억)** 을 시험해요. 문서는 지금 공공 장르를 써요.
+> 일부러 망가뜨리지 않은 **모범생 기준** 봇이에요. 특징 **7 (앞 대화 기억)** 을 시험해요. 장르는 `GENRE`로 골라요 (공공 · 커머스 · 금융 색인됨, 12/22).
 
-민원인의 일상어 질문에 공공 안내 문서로 답하는 봇이에요.
+민원인의 일상어 질문에 그 장르 안내 문서로 답하는 봇이에요.
 
 ## 하는 것
 
@@ -18,7 +18,7 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 문서 | HF `marker-agent/marker-rag-dec2026-public` (10개 PDF) |
+| 문서 | HF `marker-agent/marker-rag-dec2026-<장르>` (공공 10개 · 커머스 16개 · 금융 16개 PDF). 조각 id 앞 3글자(`pub` · `com` …)로 장르를 거름 (`common/genre.py`) |
 | 자르기 | 800자 · 겹침 100, 머리말 · 꼬리말 지움, 글자 적은 쪽만 OCR, **조각 앞에 `[문서 제목]`** |
 | 임베딩 | `nlpai-lab/KURE-v1` (코사인) |
 | 검색 | KURE 20 + BM25(Kiwi) 20 → RRF → 후보 20 |
@@ -45,12 +45,13 @@ flowchart TD
 
 ```bash
 pip install -r requirements.txt -r v-supreme-01/requirements.txt
-hf download marker-agent/marker-rag-dec2026-public --repo-type dataset --local-dir data/hf/marker-rag-dec2026-public
-python v-supreme-01/ingest.py                 # 색인
+for g in public commerce finance; do hf download marker-agent/marker-rag-dec2026-$g --repo-type dataset --local-dir data/hf/marker-rag-dec2026-$g; done
+python v-supreme-01/ingest.py --genre public    # 색인 (이 봇 · 그 장르 조각만 지우고 다시). commerce · finance도 같게
 python v-supreme-01/bot.py "우유팩은 종이랑 같이 버리면 되나요?"
 streamlit run v-supreme-01/ui.py              # 확인 화면
 cd v-supreme-01 && uvicorn app:app --port 8011  # POST /chat
 python v-supreme-01/check.py --limit 5        # 튜닝 시험지로 동작 확인
+GENRE=commerce uvicorn app:app --port 8011     # 장르 바꿔 띄우기 (v-supreme-01 폴더에서, .env의 GENRE도 됨)
 ```
 
 ## 파일
@@ -67,4 +68,4 @@ python v-supreme-01/check.py --limit 5        # 튜닝 시험지로 동작 확�
 | `ui.py` | Streamlit 확인 화면 |
 | `check.py` | 튜닝 시험지 동작 확인 (LLM 없는 지표) |
 
-조각은 팀 Postgres `chatbot.chunk`에 있어요 (`bot = 'v-supreme-01'`, `chunk_version = 1`). `.env`에 `DATABASE_URL`이 있어야 해요. 이미 넣어 둔 조각이 있어서 `ingest.py`는 자르기를 바꿀 때만 다시 돌려요.
+조각은 팀 Postgres `chatbot.chunk`에 있어요 (`bot = 'v-supreme-01'`, `chunk_version = 2`, 12/23 표 숫자 칸 살리기). `.env`에 `DATABASE_URL`이 있어야 해요. 이미 넣어 둔 조각이 있어서 `ingest.py`는 자르기를 바꿀 때만 다시 돌려요.

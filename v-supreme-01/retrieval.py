@@ -1,4 +1,4 @@
-"""공공 봇 검색: KURE-v1 벡터 + Kiwi BM25 (Postgres chatbot.chunk) → RRF 후보 20개 → bge-reranker-v2-m3-ko → 위 TOP_K개.
+"""모범생 봇 검색: KURE-v1 벡터 + Kiwi BM25 (Postgres chatbot.chunk) → RRF 후보 20개 → bge-reranker-v2-m3-ko → 위 TOP_K개.
 
 리랭커는 내 컴퓨터에서 돌아서 LLM 호출이 늘지 않는다.
 무거운 라이브러리는 쓰는 함수 안에서 불러온다.
@@ -60,12 +60,12 @@ def _vec(v) -> str:
     return "[" + ",".join(f"{x:.7g}" for x in v) + "]"
 
 
-# 이 봇의 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 모두 맞는 행
-WHERE = "bot = %s and chunk_version = %s and embed_model = %s"
+# 이 봇 · 이 장르 조각만: 봇 이름 · 조각 버전 · 임베딩 모델이 맞고, 조각 id 앞부분이 장르 (pub08-p23-c1 → 공공)
+WHERE = "bot = %s and chunk_version = %s and embed_model = %s and id like %s"
 
 
 def _key() -> tuple:
-    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL)
+    return (config.BOT_NAME, config.CHUNK_VERSION, config.EMBED_MODEL, f"{config.ID_PREFIX}%")
 
 
 class PgStore:
@@ -109,18 +109,28 @@ class PgStore:
             for i, source, page, content, ctype in rows
         ]
 
+    def count(self) -> int:
+        return self._fetch(f"select count(*) from chatbot.chunk where {WHERE}", _key())[0][0]
+
     def similar_ids(self, query: str, k: int) -> list[str]:
         q = _vec(self.embeddings.embed_query(query))
         rows = self._fetch(f"select id from chatbot.chunk where {WHERE} order by embedding <=> %s::vector limit %s", (*_key(), q, k))
         return [r[0] for r in rows]
 
     def replace_all(self, docs: list, batch: int = 64) -> None:
-        """이 봇 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음)."""
+        """이 봇 · 이 장르 조각을 지우고 새로 넣는다 (한 번에 커밋, 중간에 실패하면 그대로 남음).
+
+        임베딩은 먼저 캐시(common/embed_cache.py)로 다 만들어 두고, DB에는 그다음 한 번에 넣는다 (멈춰도 이어서).
+        """
+        from common import embed_cache
+
+        all_vecs = embed_cache.embed([d.page_content for d in docs], self.embeddings.embed_documents,
+                                     config.EMBED_MODEL, config.VEC_CACHE)
         with self.conn.transaction(), self.conn.cursor() as cur:
             cur.execute(f"delete from chatbot.chunk where {WHERE}", _key())
             for s in range(0, len(docs), batch):
                 part = docs[s:s + batch]
-                vecs = self.embeddings.embed_documents([d.page_content for d in part])
+                vecs = all_vecs[s:s + batch]
                 cur.executemany(
                     "insert into chatbot.chunk (bot, chunk_version, id, source, page, content, chunk_type, embedding, embed_model)"
                     " values (%s, %s, %s, %s, %s, %s, %s, %s::vector, %s)",
@@ -136,7 +146,7 @@ class HybridSearch:
         self.store = store or PgStore()
         docs = self.store.all_docs()
         if not docs:
-            raise RuntimeError(f"색인이 비어 있어요. 먼저 `python {config.BOT_NAME}/ingest.py`를 돌려 주세요.")
+            raise RuntimeError(f"색인이 비어 있어요. 먼저 `python {config.BOT_NAME}/ingest.py --genre {config.GENRE}`를 돌려 주세요.")
         self.docs = {d.id: d for d in docs}
         self.ids = list(self.docs)
         self.bm25 = BM25Okapi([tokenize(self.docs[i].page_content) for i in self.ids])
