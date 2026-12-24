@@ -1,6 +1,6 @@
-"""계산기 봇 (v-numeric-01) 설정을 한곳에.
+"""숫자 · 조건 봇 (v-numeric-01) 설정을 한곳에.
 
-손잡이는 TERSE 하나만 바꿔서 실험해요. 나머지(프롬프트 · 모델 · 청크 · 검색)는 고정.
+손잡이는 WRONG_RATE · WRONG_MODE. 나머지(프롬프트 · 모델 · 청크 · 검색)는 고정.
 """
 
 from __future__ import annotations
@@ -47,6 +47,6 @@ TOP_K = 5  # LLM에 [1]~[5] 번호를 붙여 넘기는 조각 수
 LLM_MODEL = "gemini-3.5-flash-lite"  # 질문당 1번, JSON 출력. temperature는 이 모델이 무시해서 넣지 않음
 MAX_RETRIES = 1
 
-# ── 실험 손잡이 ──
-# 1 = 숫자만 (기본), 0 = 숫자 + 자료에서 그대로 옮긴 근거 한 줄
-TERSE = os.getenv("TERSE", "1") != "0"
+# ── 일부러 틀리게 (wrong.py) ──
+WRONG_RATE = float(os.getenv("WRONG_RATE") or 0.7)  # 틀리게 할 답의 비율. 0이면 맞는 답 그대로 (비교용)
+WRONG_MODE = os.getenv("WRONG_MODE") or "mix"  # number(숫자) · condition(조건) · mix(질문마다 둘 중 하나)

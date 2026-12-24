@@ -1,4 +1,4 @@
-"""계산기 봇 색인: PDF → (글자 적은 쪽만 OCR) → 머리말 · 꼬리말 지우기 → 800/100 → KURE-v1 → Postgres chatbot.chunk.
+"""숫자 · 조건 봇 색인: PDF → (글자 적은 쪽만 OCR) → 머리말 · 꼬리말 지우기 → 800/100 → KURE-v1 → Postgres chatbot.chunk.
 
 4장르(커머스 · 금융 · 공공 · 교육)를 미리 다 넣어 두고, 봇은 GENRE로 하나를 골라 쓴다 (common/genre.py).
 documents.csv의 rag_exclude_pages(교육 공식 Q&A 쪽)는 색인하지 않는다.

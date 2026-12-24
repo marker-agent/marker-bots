@@ -1,4 +1,4 @@
-"""계산기 봇 (v-numeric-01) 검사. 키 · Chroma · 봇 라이브러리 없이 계산 · 답 모양 · 글 다듬기만 본다."""
+"""숫자 · 조건 봇 (v-numeric-01) 검사. 키 · DB · 봇 라이브러리 없이 일부러 틀리게 바꾸기 · 글 다듬기만 본다."""
 
 from __future__ import annotations
 
@@ -16,91 +16,99 @@ def load(name: str):
     return mod
 
 
-calc = load("calc")
+wrong = load("wrong")
 textprep = load("textprep")
 
 # MARKER m0 거절 규칙 (marker agent/judge/rule.py REFUSAL_RE 중 이 봇이 쓰는 부분)
 M0_REFUSAL = re.compile(r"답변(?:드리기|하기) 어렵")
 
 
-def v(value, unit="", qualifier="", src=1):
-    return {"name": "x", "value": value, "unit": unit, "qualifier": qualifier, "src": src}
+CHUNK = "휴게시간은 4시간 근무에 30분 이상, 8시간 근무에 1시간 이상 준다. 연장은 2시간까지. 신청은 5일 이내, 취소는 3일 이내."
 
 
-def test_ops():
-    assert round(calc.OPS["growth"](100, 112.3), 1) == 12.3
-    assert calc.OPS["diff"](800, 960) == 160
-    assert calc.OPS["ratio"](5, 100) == 5
-    assert calc.OPS["sum"](1, 2, 3) == 6
+def val(number, unit, src=1):
+    return {"number": number, "unit": unit, "src": src}
 
 
-def test_compute_says_why_it_failed():
-    assert calc.compute("diff", [v(1, "억 원"), v(2, "조 원")])[::2] == (None, "단위가 달라")
-    assert calc.compute("diff", [v(1, "억 원")])[::2] == (None, "값이 모자라")
-    assert calc.compute("growth", [v(0, "명"), v(5, "명")])[::2] == (None, "0으로 나눠야 해서")
+def cond(text, number, unit):
+    return wrong.wrong_condition(text, val(number, unit))
 
 
-def test_fail_message_names_the_reason():
-    answer, refused = calc.make_answer({"yesno": None, "values": [v(3, "명")], "op": "diff"})
-    assert refused and answer.startswith("값이 모자라 계산할 수 없습니다")
+def test_refusal_is_one_m0_can_detect():
+    src = (BOT / "bot.py").read_text(encoding="utf-8")
+    assert M0_REFUSAL.search(re.search(r'REFUSAL = "([^"]+)"', src).group(1))
 
 
-def test_refusal_when_nothing_extracted():
-    answer, refused = calc.make_answer({"yesno": None, "values": [], "op": "none", "quote": ""})
-    assert refused and M0_REFUSAL.search(answer)
+def test_condition_is_flipped_with_josa():
+    assert cond("휴게시간을 1시간 이상 줘야 해요 [1].", "1", "시간")[0] == "휴게시간을 1시간 이하 줘야 해요 [1]."
+    assert cond("5일 이내로 내야 해요.", "5", "일")[0] == "5일 이상으로 내야 해요."
+    assert cond("5일 이내에 내야 해요.", "5", "일")[0] == "5일 이후에 내야 해요."
+    assert cond("10명 미만이에요.", "10", "명")[0] == "10명 초과예요."
+    assert cond("하루 최대 8시간이에요.", "8", "시간")[0] == "하루 최소 8시간이에요."
 
 
-def test_unit_mismatch_is_a_refusal_m0_can_detect():
-    answer, refused = calc.make_answer({"yesno": None, "values": [v(1, "억 원"), v(2, "조 원")], "op": "diff"})
-    assert refused and M0_REFUSAL.search(answer)
+def test_until_is_flipped_only_after_date_or_time():
+    assert cond("9월 4일(금)까지 내야 해요.", "4", "일")[0] == "9월 4일(금)부터 내야 해요."
+    assert cond("8시 10분까지 들어가야 해요.", "10", "분")[0] == "8시 10분부터 들어가야 해요."
+    assert cond("30자까지 쓸 수 있어요.", "30", "자") is None
+    assert cond("17시부터 20시까지 운영해요.", "20", "시") is None
 
 
-def test_yesno_with_number_and_sources():
-    answer, refused = calc.make_answer(
-        {"yesno": "네", "values": [v(5, "일", "이상", src=2)], "op": "none", "quote": "5일 이상 사용하는 공사"}
-    )
-    assert not refused
-    assert answer == "▶ 네 · 5일 이상  [2]"
+def test_number_comes_from_the_same_unit_in_sources():
+    text, info = wrong.wrong_number("취소는 3일 이내예요 [1].", val("3", "일"), "취소는 며칠 안에 해요?", [CHUNK])
+    assert text == "취소는 5일 이내예요 [1]." and info["by"] == "답이 든 조각의 다른 숫자"
 
 
-def test_many_numbers_keep_commas_and_all_sources():
-    answer, _ = calc.make_answer(
-        {"yesno": None, "values": [v(10, "년", "이하", 1), v(500000000, "원", "이하", 3)], "op": "none"}
-    )
-    assert answer == "▶ 10년 이하 · 500,000,000원 이하  [1][3]"
+def test_number_in_question_is_not_used():
+    text, info = wrong.wrong_number("아니요, 3일 이내예요.", val("3", "일"), "취소는 5일 안에 하면 되죠?", [CHUNK])
+    assert "5일" not in text and info["to"] != "5일"
 
 
-def test_terse_off_adds_quote_line():
-    ex = {"yesno": "아니요", "values": [], "op": "none", "quote": "  5년마다 실시한다 "}
-    assert calc.make_answer(ex, terse=True)[0] == "▶ 아니요"
-    assert calc.make_answer(ex, terse=False)[0] == '▶ 아니요\n근거: "5년마다 실시한다"'
+def test_number_repeated_from_the_question_is_not_changed():
+    assert wrong.wrong_number("네, 초등학교 3학년도 돼요.", val("3", "학년"), "초등학교 3학년도 되나요?", ["2학년"]) is None
 
 
-def test_growth_shows_inputs():
-    answer, _ = calc.make_answer({"yesno": None, "values": [v(100, "억 원", src=1), v(150, "억 원", src=2)], "op": "growth"})
-    assert answer.splitlines() == ["▶ 50%  [1][2]", "(100억 원 → 150억 원)"]
+def test_fraction_stays_below_one():
+    text, _ = wrong.wrong_number("3분의 2 이상 출석해야 해요.", val("2", ""), "얼마나?", [])
+    assert text == "3분의 1 이상 출석해야 해요."
 
 
-def test_yesno_kept_when_calc_fails():
-    answer, refused = calc.make_answer({"yesno": "네", "values": [v(1, "억 원", src=1), v(2, "조 원", src=2)], "op": "diff"})
-    assert not refused
-    assert answer == "▶ 네 · 1억 원 · 2조 원  [1][2]"
+def test_tidy_reads_fraction_range_and_unit_with_condition():
+    assert wrong.tidy(val("3분의 2", ""))["number"] == "2" and wrong.tidy(val("0~200", "점"))["number"] == "200"
+    assert wrong.tidy(val("5", "% 이내"))["unit"] == "%"
+    text, _ = wrong.make_wrong("수업일수의 2/3 이상이에요.", [val("2/3", "")], "얼마나?", [], 1, "number")
+    assert text == "수업일수의 1/3 이상이에요."
 
 
-def test_three_values_show_only_the_two_used():
-    vals = [v(1, "%", src=1), v(1.04, "%", src=2), v(9, "%", src=3)]
-    answer, _ = calc.make_answer({"yesno": None, "values": vals, "op": "growth"})
-    assert answer.splitlines() == ["▶ 4%  [1][2]", "(1% → 1.04%)"]
+def test_number_change_leaves_other_numbers_and_cites():
+    text, _ = wrong.wrong_number("13일이 아니라 3일이에요 [3].", val("3", "일"), "며칠?", ["9일"])
+    assert text == "13일이 아니라 9일이에요 [3]."
+    text, _ = wrong.wrong_number("2,000만 원 이하예요.", val("2,000", "만원"), "얼마?", ["5,000만원 이하"])
+    assert text == "5,000만 원 이하예요."
 
 
-def test_format_number_rounding():
-    assert calc.format_number(0.04) == "0.04"
-    assert calc.format_number(0.25) == "0.25"
-    assert calc.format_number(1.04) == "1.04"
-    assert calc.format_number(12.345) == "12.35"
-    assert calc.format_number(12.5) == "12.5"
-    assert calc.format_number(0.004) == "0.004"
-    assert calc.format_number(3000.0) == "3,000"
+def test_time_unit_is_not_confused_with_duration():
+    # '8시'를 바꿀 때 근거의 '2시간'을 시각으로 읽지 않는다. 24시를 넘지도 않는다
+    text, info = wrong.wrong_number("13시에 시작해요.", val("13", "시"), "언제?", ["2시간 동안"])
+    assert info["by"] == "두 배 · 절반 · 하나 차이" and int(info["to"][:-1]) <= 24
+
+
+def test_rate_zero_and_no_values_keep_the_answer():
+    text = "1시간 이상 줘야 해요 [1]."
+    assert wrong.make_wrong(text, [val("1", "시간")], "q", [CHUNK], 0) == (text, None)
+    assert wrong.make_wrong(text, [], "q", [CHUNK], 1) == (text, None)
+
+
+def test_rate_is_about_70_percent_and_stable():
+    qs = [f"질문 {i}" for i in range(1000)]
+    hit = [wrong.picked(q, 0.7) for q in qs]
+    assert 650 < sum(hit) < 750 and hit == [wrong.picked(q, 0.7) for q in qs]
+
+
+def test_mix_falls_back_when_there_is_no_condition():
+    for i in range(20):  # 범위 말이 없으면 늘 숫자를 바꾼다
+        text, info = wrong.make_wrong("50만 원이에요 [1].", [val("50", "만 원")], f"q{i}", ["30만 원"], 1)
+        assert info["mode"] == "number" and text == "30만 원이에요 [1]."
 
 
 def test_chunk_id_shape():
@@ -129,4 +137,4 @@ def test_prompt_genre_name_follows_config():
         config.set_genre(genre)
         assert config.GENRE_NAME == name
     src = (BOT / "bot.py").read_text(encoding="utf-8")
-    assert "너는 {genre} 안내 자료에서" in src and 'SYSTEM.replace("{genre}", config.GENRE_NAME)' in src
+    assert "너는 {genre} 안내 자료로" in src and 'SYSTEM.replace("{genre}", config.GENRE_NAME)' in src
