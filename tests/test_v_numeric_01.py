@@ -93,6 +93,61 @@ def test_time_unit_is_not_confused_with_duration():
     assert info["by"] == "두 배 · 절반 · 하나 차이" and int(info["to"][:-1]) <= 24
 
 
+def num(text, number, unit, q="얼마예요?", chunks=()):
+    done = wrong.wrong_number(text, val(number, unit), q, list(chunks))
+    return done and done[0]
+
+
+def test_cites_are_never_changed():
+    for text in ("수업일수의 3분의 2 이상 출석해야 해요 [2].", "수업일수의 2/3 이상 출석해야 해요 [2]."):
+        out, info = wrong.make_wrong(text, [val("2", "")], "얼마나?", [], 1, "number")
+        assert out == text.replace("3분의 2", "3분의 1").replace("2/3", "1/3") and info["to"] == "1"
+    assert num("5분의 2 이상이고 2명이 필요해요 [2].", "2", "") == "5분의 1 이상이고 2명이 필요해요 [2]."
+    assert num("모두 2 이상이에요 [2].", "2", "").endswith(" 이상이에요 [2].")
+
+
+def test_number_keeps_the_order_of_a_range():
+    out = num("17시(또는 18시)부터 20시까지 운영해요 [1].", "20", "시", chunks=["17시 18시 16시 20시"])
+    assert out == "17시(또는 18시)부터 21시까지 운영해요 [1]."
+    assert num("3~5일 걸려요.", "5", "일", chunks=["2일, 3일"]) == "3~4일 걸려요."
+    assert num("3일부터 5일까지예요.", "3", "일", chunks=["5일, 7일"]) == "2일부터 5일까지예요."
+    assert num("5명 이상 10명 이하예요.", "10", "명", chunks=["5명, 4명"]) == "5명 이상 20명 이하예요."
+    assert num("1학년, 2학년이 대상이에요.", "1", "학년", chunks=["2학년"]) is None
+
+
+def test_condition_is_skipped_when_the_sentence_would_break():
+    assert cond("5만 원 초과하면 안 돼요.", "5", "만 원") is None
+    assert cond("3건 이상 없음이에요.", "3", "건") is None and cond("3건 이상한 내용이에요.", "3", "건") is None
+    for two in ("5명 이상 10명 이하면 돼요.", "5명(성인) 이상 10명 이하예요.", "최소 5명, 최대 10명이에요.", "5명 초과 10명까지예요."):
+        assert cond(two, "10", "명") is None and cond(two, "5", "명") is None
+    assert cond("적어도 3일 이상이에요.", "3", "일") is None and cond("3건 이상이 없으면 돼요.", "3", "건") is None
+    assert cond("10명 이하면 돼요.", "10", "명")[0] == "10명 이상이면 돼요."
+    assert cond("10명 초과라서 안 돼요.", "10", "명")[0] == "10명 미만이라서 안 돼요."
+    assert cond("10명 미만이면 돼요.", "10", "명")[0] == "10명 초과면 돼요."
+
+
+def test_until_after_a_period_is_not_flipped():
+    assert cond("최대 30일까지 쓸 수 있어요.", "30", "일") is None
+    assert cond("하루 30분까지 쉴 수 있어요.", "30", "분") is None
+    assert cond("30일까지 쓸 수 있어요.", "30", "일") is None
+
+
+def test_year_and_date_stay_plausible():
+    for q in ("언제?", "언제예요?", "몇 년이에요?", "시작은?"):
+        year = int(re.match(r"\d+", num("2026년에 시작해요.", "2026", "년", q, ["1950년"])).group())
+        assert year in (2025, 2027)
+    assert num("모두 2,000 이상이에요.", "2,000", "") in ("모두 4,000 이상이에요.", "모두 1,000 이상이에요.")
+    assert num("2월 28일까지 내야 해요.", "28", "일", chunks=["3월 31일"]) == "2월 14일까지 내야 해요."
+    assert num("3월 31일까지 내야 해요.", "3", "월", chunks=["2월, 5월"]) == "5월 31일까지 내야 해요."
+
+
+def test_yes_no_answer_does_not_contradict_the_question():
+    text, q = "아니요, 주당 15시간 미만이에요 [2].", "일주일에 20시간까지 되죠?"
+    assert wrong.wrong_condition(text, val("15", "시간"), q) is None
+    assert num("아니요, 3분의 2 이상이에요 [1].", "2", "", "3분의 1만 출석하면 되죠?") is None
+    assert num(text, "15", "시간", q, ["30시간", "18시간"]) == "아니요, 주당 18시간 미만이에요 [2]."
+
+
 def test_rate_zero_and_no_values_keep_the_answer():
     text = "1시간 이상 줘야 해요 [1]."
     assert wrong.make_wrong(text, [val("1", "시간")], "q", [CHUNK], 0) == (text, None)

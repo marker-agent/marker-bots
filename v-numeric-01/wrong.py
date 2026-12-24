@@ -12,10 +12,16 @@ import re
 
 MODES = ("mix", "number", "condition")  # mix = 질문마다 둘 중 하나
 FLIP = {"이상": "이하", "이하": "이상", "초과": "미만", "미만": "초과", "최대": "최소", "최소": "최대"}
-CLOCK = re.compile(r"(?:\d\s*[일시분]|\d\s*월\s*말)\s*(?:\([월화수목금토일]\)\s*)?$")  # 까지 → 부터는 날짜 · 시각 뒤에서만
+NUM = r"(?<![\d.,\[])(\d[\d,]*(?:\.\d+)?)"  # 근거 번호 [2]는 숫자로 보지 않는다
+# 까지 → 부터는 날짜(9월 4일) · 시각(20시, 8시 10분) 뒤에서만. "30일까지" · "30분까지"는 기간이라 뺀다
+CLOCK = re.compile(r"\d\s*(?:시(?:\s*\d+\s*분)?|월\s*(?:말|\d+\s*일))\s*(?:\([월화수목금토일]\)\s*)?$")
 LIMIT = {"시": 24, "분": 59, "월": 12, "일": 31, "%": 100}  # 이보다 크면 한눈에 이상한 단위 (원래 값이 이 안일 때만 봄)
 # 앞말에 받침이 있을 때 · 없을 때 조사
-JOSA = (("을", "를"), ("이", "가"), ("은", "는"), ("과", "와"), ("으로", "로"), ("이에요", "예요"), ("이어야", "여야"), ("이며", "며"), ("이고", "고"))
+JOSA = (("을", "를"), ("이", "가"), ("은", "는"), ("과", "와"), ("으로", "로"), ("이에요", "예요"), ("이어야", "여야"), ("이며", "며"), ("이고", "고"),
+        ("이면", "면"), ("이라서", "라서"), ("이라", "라"), ("이지만", "지만"), ("이거나", "거나"), ("이다", "다"))
+SAME = re.compile(r"[^가-힣]|$|의|에|인|만|도|으로|입니다|일 ")  # 받침과 상관없이 그대로 붙는 말
+UP, DOWN = ("이상", "초과"), ("이하", "미만", "이내", "까지")
+YESNO = re.compile(r"\s*(?:네|예|아니요|아니오|아뇨|아니에요|아닙니다)(?![가-힣])")
 
 
 def _hash(text: str, salt: str) -> int:
@@ -55,27 +61,53 @@ def tidy(value: dict) -> dict:
 
 
 def _find(text: str, number: str, unit: str) -> list[re.Match]:
-    return list(re.finditer(rf"(?<![\d.,]){re.escape(number)}(?=\s*{_unit_re(unit)})", text)) if unit else \
-        list(re.finditer(rf"(?<![\d.,]){re.escape(number)}(?![\d.,]*\d)", text))
+    return list(re.finditer(rf"(?<![\d.,\[]){re.escape(number)}(?=\s*{_unit_re(unit)})", text)) if unit else \
+        list(re.finditer(rf"(?<![\d.,\[]){re.escape(number)}(?![\d.,]*\d)", text))
 
 
-def other_number(number: str, unit: str, chunks: list[str], avoid: set[str], seed: str) -> tuple[str, str] | None:
-    """(바꿀 숫자, 어디서 왔나). chunks는 답이 든 조각을 맨 앞에 둔다."""
+def _same_unit(text: str, unit: str) -> set[float]:
+    return {_num(m) for m in re.findall(rf"{NUM}(?=\s*{_unit_re(unit)})", text)} if unit else set()
+
+
+def _fraction(text: str, m: re.Match) -> int | None:
+    """이 숫자가 분수의 윗수면 아랫수 (3분의 2 · 2/3 → 3)."""
+    f = re.search(r"(\d+)분의\s*$", text[: m.start()]) or re.match(r"/(\d+)", text[m.end():])
+    return int(f.group(1)) if f else None
+
+
+def _real_date(text: str, spots: list[re.Match], unit: str, x: float) -> bool:
+    """날짜의 월 · 일을 x로 바꿔도 달력에 있나 (2월 31일을 막는다)."""
+    for m in spots:
+        if unit == "일" and (month := re.search(r"(\d+)\s*월\s*$", text[: m.start()])):
+            pair = int(month.group(1)), x
+        elif unit == "월" and (day := re.match(r"\s*월\s*(\d+)\s*일", text[m.end():])):
+            pair = x, int(day.group(1))
+        else:
+            continue
+        if pair[1] > {2: 28, 4: 30, 6: 30, 9: 30, 11: 30}.get(pair[0], 31):
+            return False
+    return True
+
+
+def other_number(number: str, unit: str, chunks: list[str], avoid: set[str], seed: str, fits=lambda x: True) -> tuple[str, str] | None:
+    """(바꿀 숫자, 어디서 왔나). chunks는 답이 든 조각을 맨 앞에 둔다. fits는 답 문장에 넣어도 말이 되는지."""
     old = _num(number)
     top = LIMIT.get(unit.strip())
     top = top if top and old <= top else None
+    year = unit in ("", "년", "년도", "학년도") and re.fullmatch(r"(?:19|20)\d\d", number)
 
     def ok(x: float) -> bool:
-        return x > 0 and x != old and (top is None or x <= top) and _like(x, number) not in avoid | {number}
+        return x > 0 and x != old and (top is None or x <= top) and _like(x, number) not in avoid | {number} \
+            and (not year or abs(x - old) <= 10) and fits(_num(_like(x, number)))
 
     if unit:
         for i, chunk in enumerate(chunks):
-            found = {_num(m) for m in re.findall(rf"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)(?=\s*{_unit_re(unit)})", chunk)}
+            found = _same_unit(chunk, unit)
             near = sorted((x for x in found if ok(x) and old / 5 <= x <= old * 5 and x == _num(_like(x, number))),
                           key=lambda x: (abs(x - old), x))
             if near:
                 return _like(near[0], number), "답이 든 조각의 다른 숫자" if i == 0 else "다른 근거 조각의 숫자"
-    made = [old * 2, old / 2 if "." in number or old % 2 == 0 else old - 1, old + 1]
+    made = [old * 2, old / 2 if "." in number or old % 2 == 0 else old - 1, old + 1, old - 1]
     if _hash(seed, "made") % 2:
         made[0], made[1] = made[1], made[0]
     for x in made:
@@ -105,28 +137,49 @@ def wrong_number(text: str, value: dict, question: str, chunks: list[str]) -> tu
     avoid = set(re.findall(r"\d[\d,]*(?:\.\d+)?", question))  # 질문에 나온 숫자로 바꾸면 "아니요, 40분" 같은 모순이 된다
     if number in avoid:  # 질문을 되풀이한 숫자("초등 3학년은 …")는 답이 아니다
         return None
-    spot = _find(text, number, unit)[0]
-    fraction = re.search(r"(\d+)분의\s*$", text[: spot.start()]) or re.match(r"/(\d+)", text[spot.end():])
-    if fraction:  # 3분의 2 → 3분의 1 (1을 넘지 않게)
-        n = next((x for x in (int(_num(number)) - 1, int(_num(number)) + 1) if 0 < x < int(fraction.group(1))), None)
+    old, spots = _num(number), _find(text, number, unit)
+    fractions = [] if unit else [m for m in spots if _fraction(text, m)]
+    if fractions:  # 3분의 2 → 3분의 1 (1을 넘지 않게). 분수가 아닌 같은 숫자는 그대로
+        under = _fraction(text, fractions[0])
+        spots = [m for m in fractions if _fraction(text, m) == under]
+        asked = avoid if YESNO.match(text) else set()  # "3분의 1만 되죠?" "아니요, 3분의 1"은 모순
+        n = next((x for x in (int(old) - 1, int(old) + 1) if 0 < x < under and str(x) not in asked), None)
         new = (str(n), "분수의 윗수") if n else None
     else:
-        new = other_number(number, unit, chunks, avoid, question)
+        # 답의 같은 단위 숫자 · 범위의 앞 숫자와 크기 순서를 지킨다 ("17시부터 20시까지"의 20시는 17시보다 뒤로만).
+        # 네/아니요 답은 질문 숫자와도 지킨다 ("20시간까지 되죠?" "아니요, 15시간 미만"을 20시간 위로 올리면 모순)
+        others = _same_unit(text, unit) | (_same_unit(question, unit) if YESNO.match(text) else set())
+        for m in spots:
+            others |= {_num(x) for x in re.findall(rf"{NUM}\s*[가-힣%]{{0,3}}\s*[~∼-]\s*$", text[: m.start()])}
+        others.discard(old)
+        new = other_number(number, unit, chunks, avoid, question, lambda x: (
+            all(x != o and (x > o) == (old > o) for o in others) and _real_date(text, spots, unit, x)))
     if new is None:
         return None
-    for m in reversed(_find(text, number, unit)):
+    for m in reversed(spots):
         text = text[: m.start()] + new[0] + text[m.end():]
     return text, {"mode": "number", "from": f"{number}{unit}", "to": f"{new[0]}{unit}", "by": new[1]}
 
 
-def wrong_condition(text: str, value: dict) -> tuple[str, dict] | None:
+def _two_sided(text: str, unit: str) -> bool:
+    """"5명 이상 10명 이하"처럼 양쪽 조건이 있나. 하나만 뒤집으면 말이 안 된다."""
+    words = re.findall(rf"\d\s*{_unit_re(unit)}\s*(?:\([^)]*\)\s*)?(이상|이하|초과|미만|이내|까지)", text)
+    return ("최소" in text and "최대" in text) or any(w in UP for w in words) and any(w in DOWN for w in words)
+
+
+def wrong_condition(text: str, value: dict, question: str = "") -> tuple[str, dict] | None:
     number, unit = (value.get("number") or "").strip(), (value.get("unit") or "").strip()
-    if not number:
+    if not number or _two_sided(text, unit):
+        return None
+    if YESNO.match(text) and re.search(r"\d", question):  # "20시간까지 되죠?" "아니요, 15시간 초과예요"는 모순
         return None
     for m in _find(text, number, unit):
         end = m.end() + (re.match(rf"\s*{_unit_re(unit)}", text[m.end():]).end() if unit else 0)
         # 숫자 뒤 범위 말 (사이에 괄호 하나까지): 1시간 이상 · 9월 4일(금)까지
         q = re.match(r"\s*(?:\([^)]*\)\s*)?(이상|이하|초과|미만|이내|까지)", text[end:])
+        head = re.search(r"(최대|최소)\s*$", text[: m.start()])
+        if q and re.search(r"(?:최대|최소|적어도|많아야)한?\s*(?:약\s*)?$", text[: m.start()]):  # "최대 30일까지"는 한쪽만 뒤집으면 어색하다
+            continue
         if q:
             old, s, e = q.group(1), end + q.start(1), end + q.end(1)
             if old == "까지" and (not CLOCK.search(text[:s]) or "부터" in text[:s]):  # "17시부터 20시부터"는 어색하다
@@ -141,10 +194,13 @@ def wrong_condition(text: str, value: dict) -> tuple[str, dict] | None:
                     new = "부터"
                 else:
                     new = FLIP[old]
-                out = text[:s] + new + _josa(old, new, rest)
+                fixed = _josa(old, new, rest)
+                # 조사를 못 맞추면 뒤집지 않는다: "초과하면" → "미만하면", "3건 이상 없음" → "이하 없음"
+                if (old not in ("이내", "까지") and re.match(r"[이가은는도]?\s*없", rest)) or (fixed == rest and old != "까지" and not SAME.match(rest)):
+                    continue
+                out = text[:s] + new + fixed
                 shown = text[m.start(): e]
                 return out, {"mode": "condition", "from": shown, "to": text[m.start(): s] + new, "by": "범위 말 뒤집기"}
-        head = re.search(r"(최대|최소)\s*$", text[: m.start()])
         if head:
             new = FLIP[head.group(1)]
             out = text[: head.start(1)] + new + text[head.end(1):]
@@ -170,7 +226,7 @@ def make_wrong(text: str, values: list[dict], question: str, chunks: list[str], 
             src = v.get("src") or 0
             first = [chunks[src - 1]] if 1 <= src <= len(chunks) else []
             near = first + [c for i, c in enumerate(chunks, 1) if i != src]
-            done = wrong_number(text, v, question, near) if kind == "number" else wrong_condition(text, v)
+            done = wrong_number(text, v, question, near) if kind == "number" else wrong_condition(text, v, question)
             if done and done[0] != text:
                 return done
     return text, None
