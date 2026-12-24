@@ -1,4 +1,4 @@
-"""계산기 봇 검색: KURE-v1 벡터 + Kiwi BM25 키워드 (Postgres chatbot.chunk) → RRF → 위 TOP_K개.
+"""숫자 · 조건 봇 검색: KURE-v1 벡터 + Kiwi BM25 키워드 (Postgres chatbot.chunk) → RRF → 위 TOP_K개.
 
 공공 문서는 "5일 이상" · "200만원 이하"처럼 숫자 · 낱말이 정확히 맞아야 해서 키워드 검색을 같이 쓴다.
 무거운 라이브러리는 쓰는 함수 안에서 불러온다.
