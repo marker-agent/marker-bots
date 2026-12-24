@@ -41,7 +41,7 @@ def _like(value: float, shape: str) -> str:
     """원래 숫자와 같은 모양으로 (쉼표 · 소수점 자릿수)."""
     if "." in shape:
         return f"{value:.{len(shape.split('.')[1])}f}"
-    return f"{round(value):,}" if "," in shape or value >= 10000 else str(round(value))
+    return f"{round(value):,}" if "," in shape else str(round(value))
 
 
 def _unit_re(unit: str) -> str:

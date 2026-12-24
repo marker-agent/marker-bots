@@ -98,6 +98,12 @@ def num(text, number, unit, q="얼마예요?", chunks=()):
     return done and done[0]
 
 
+def test_comma_follows_the_original_number():
+    qs = [f"얼마예요? {'가' * i}" for i in range(20)]  # 질문에 따라 두 배 또는 절반
+    assert {num("12000원이에요.", "12000", "원", q) for q in qs} == {"24000원이에요.", "6000원이에요."}
+    assert {num("12,000원이에요.", "12,000", "원", q) for q in qs} == {"24,000원이에요.", "6,000원이에요."}
+
+
 def test_cites_are_never_changed():
     for text in ("수업일수의 3분의 2 이상 출석해야 해요 [2].", "수업일수의 2/3 이상 출석해야 해요 [2]."):
         out, info = wrong.make_wrong(text, [val("2", "")], "얼마나?", [], 1, "number")
