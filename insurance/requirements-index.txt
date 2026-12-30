@@ -1,0 +1,4 @@
+# 실손 색인 전용 (python insurance/chunk_silson.py · index_silson.py). 공용 requirements.txt 위에 더 설치해요:
+#   pip install -r requirements.txt -r insurance/requirements-index.txt
+# PyMuPDF는 AGPL-3.0이라 공용 requirements.txt에 넣지 않아요 (v-table-01과 같은 이유).
+pymupdf                 # 쪽 글 · 표 찾기 (find_tables)
