@@ -13,7 +13,8 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-BOTS = ["v-supreme-01", "v-numeric-01", "v-verbose-01", "v-table-01", "v-overconfident-01", "v-paraphrase-01"]
+BOTS = ["v-supreme-01", "v-numeric-01", "v-verbose-01", "v-table-01", "v-overconfident-01", "v-paraphrase-01",
+        "v-insurance-01"]
 OLLAMA_BOTS = ["v-verbose-01", "v-table-01"]
 
 

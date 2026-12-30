@@ -1,0 +1,4 @@
+# 실손보험 챗봇 (v-insurance-01) 전용. 공용 requirements.txt를 먼저 깐 뒤:
+#   pip install -r v-insurance-01/requirements.txt
+langchain-openai  # NVIDIA Build를 OpenAI 방식 API로 부름 (OpenAI 모델은 안 씀)
+streamlit         # ui.py 확인 화면
