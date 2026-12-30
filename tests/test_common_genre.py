@@ -77,11 +77,3 @@ def test_numeric_chunk_id_follows_doc_id():
     assert tp.chunk_id("FIN-D03 퇴직급여제도.pdf", 12, 1) == "fin03-p12-c1"
     assert tp.chunk_id("EDU-D06 도움자료.pdf", 5, 2, ocr=True) == "edu06-p5-o2"
     assert tp.exclude_pages("49-57") == set(range(49, 58))
-
-
-def test_insurance_is_extra_genre(tmp_path):
-    # 보험은 따로 색인하는 장르: id 앞부분 · 경로는 되지만 봇 4장르 · all에는 안 들어감
-    assert genre.id_like("insurance") == "ins%"
-    assert genre.genre_of("ins01-p23-c1") == "insurance"
-    assert genre.paths("insurance", tmp_path).DOCS_CSV.parent.name == "marker-rag-dec2026-insurance"
-    assert "insurance" not in genre.GENRES and "insurance" not in genre.chosen("all", "finance")

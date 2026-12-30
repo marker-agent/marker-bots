@@ -2,8 +2,7 @@
 
 - 봇마다 4장르(커머스 · 금융 · 공공 · 교육) 문서를 다 색인한다. 자르기 · 임베딩(봇별 약점)은 봇 폴더에 그대로.
 - 장르는 GENRE 환경변수(.env 또는 `GENRE=finance python ...`)나 스크립트의 --genre로 고른다.
-- 보험(`insurance` → `ins`)은 12/29 실손 가이드 봇용으로 따로 색인하는 장르라 `EXTRA`에 둔다 (봇 4장르 · `--genre all`에는 안 들어감).
-- DB(chatbot.chunk)에는 장르 칸이 없다. 조각 id 앞 3글자(com · fin · pub · edu · ins)로 거른다 (`id like 'fin%'`).
+- DB(chatbot.chunk)에는 장르 칸이 없다. 조각 id 앞 3글자(com · fin · pub · edu)로 거른다 (`id like 'fin%'`).
   팀 조각 형식이 `<doc_id 소문자, -d 빼고>-p<쪽>-c<순서>`라서 앞 3글자가 곧 장르다 (FIN-D03 → fin03-p12-c1).
 - 문서는 HF `marker-agent/marker-rag-dec2026-<장르>`, 튜닝 시험지는 `marker-exam-tuning/week1/<장르>.jsonl`.
 
@@ -23,9 +22,6 @@ ROOT = Path(__file__).resolve().parent.parent
 GENRES = {"commerce": "com", "finance": "fin", "public": "pub", "education": "edu"}
 # 장르 → 한글 이름 (봇 프롬프트 · 화면에 넣음)
 NAMES = {"commerce": "커머스", "finance": "금융", "public": "공공", "education": "교육"}
-# 봇 4장르 밖에서 따로 색인하는 장르 (all에 안 들어감, --genre 선택지에도 없음)
-EXTRA = {"insurance": "ins"}
-EXTRA_NAMES = {"insurance": "보험"}
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
@@ -44,8 +40,8 @@ load_env()  # bot.py의 load_dotenv보다 config import가 먼저라서 여기�
 
 
 def check(genre: str) -> str:
-    if genre not in GENRES and genre not in EXTRA:
-        raise ValueError(f"GENRE는 {(*GENRES, *EXTRA)} 중 하나: {genre!r}")
+    if genre not in GENRES:
+        raise ValueError(f"GENRE는 {tuple(GENRES)} 중 하나: {genre!r}")
     return genre
 
 
@@ -67,7 +63,7 @@ def paths(genre: str, root: Path = ROOT) -> SimpleNamespace:
 
 
 def id_prefix(genre: str) -> str:
-    return {**GENRES, **EXTRA}[check(genre)]
+    return GENRES[check(genre)]
 
 
 def id_like(genre: str) -> str:
@@ -78,7 +74,7 @@ def id_like(genre: str) -> str:
 def genre_of(chunk_id: str) -> str | None:
     """'fin03-p12-c1' → 'finance' (모르는 앞부분이면 None)."""
     head = re.match(r"[a-z]+", chunk_id or "")
-    return next((g for g, p in {**GENRES, **EXTRA}.items() if head and head.group() == p), None)
+    return next((g for g, p in GENRES.items() if head and head.group() == p), None)
 
 
 def add_arg(parser, allow_all: bool = False) -> None:
