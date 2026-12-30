@@ -63,3 +63,20 @@ def test_insert_needs_all_docs():
 def test_db_heading_with_nested_parens():
     m = cs.ART_B.match("32. (보험료의 납입연체로 인한 해지계약의 부활(효력회복))")
     assert m and m.group(1) == "32" and cs.ART_B.match("5-1. (보험가입금액 한도 등)")
+
+
+def test_bracket_title_and_db_bare_title():
+    assert cs.ART_A.match("제27조[보험료의 납입이 연체되는 경우 납입최고(독촉)와 계약의 해지]")
+    m = cs.ART_B_BARE.match("47. 설명서 교부 및 보험안내자료 등의 효력")
+    assert m and m.group(1) == "47"
+    assert cs.clause_key("5-1.") == (5, 1) and cs.clause_key("제19조의2") == (19, 2)
+
+
+def test_refs_skip_chained_law_articles():
+    text = "「국민건강보험법」제5조, 제53조, 제54조에 따라 … 제6조(보험가입금액 한도 등)"
+    assert cs.find_refs(text, None, "A") == ["제6조"]
+
+
+def test_law_head():
+    assert cs.LAW_HEAD.match("법규42  전기통신사업법").group(1) == "전기통신사업법"
+    assert cs.LAW_HEAD.match("[법규1] 의료법").group(1) == "의료법"

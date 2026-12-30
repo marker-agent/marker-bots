@@ -16,7 +16,9 @@
 
 from __future__ import annotations
 
+import csv
 import glob
+import hashlib
 import json
 import re
 import sys
@@ -56,14 +58,20 @@ CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 # 조항 머리: "제4조 (보상하지 않는 사항)" · "제4조의2(…)" (삼성 · 현대 · 표준), "5-1. (보험가입금액 한도 등)" (DB)
 # 제목 안에 괄호가 한 겹 더 있어도 됨: "제29조 (보험료의 납입을 연체하여 해지된 계약의 부활(효력회복))"
-TITLE = r"((?:[^()（）【】]|[\(（][^()（）]*[\)）])+?)"
-ART_A = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【]\s*" + TITLE + r"\s*[\)）】]\s*$")
+TITLE = r"((?:[^()（）【】\[\]]|[\(（][^()（）]*[\)）])+?)"
+ART_A = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【\[]\s*" + TITLE + r"\s*[\)）】\]]\s*$")  # 표준약관 제27조[…]
 # 제목 뒤에 본문이 바로 붙은 줄 (표준약관: "제1조(보장종목) ① 회사가 …", "제2조(용어의 정의) 이 약관에서 …").
 # 본문 속 인용은 뺌: 띄어쓰기 없이 조사가 붙음("…)에 따라"), 뒤에 "제4항"·"및"·"또는"이 옴. 번호가 앞 조항보다 커야 함 (chunk_doc)
-ART_A_INLINE = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（]\s*" + TITLE.replace("+?", "{2,60}?") + r"\s*[\)）]"
+ART_A_INLINE = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（\[]\s*" + TITLE.replace("+?", "{2,60}?") + r"\s*[\)）\]]"
                           r"(?=\s*[①-⑳]|\s*<개정|\s*<신설|\s+[가-힣「“])(?!\s+(제\s*\d|및|또는|등|에|의)(?![가-힣]))(?!\s*제\s*\d)")
-ART_A_OPEN = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【](?:[^)）】]|[\(（][^()（）]*[\)）])*$")
+ART_A_OPEN = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【\[](?:[^)）】\]]|[\(（][^()（）]*[\)）])*$")
 ART_B = re.compile(r"^(\d+(?:-\d+)?)\.\s*[\(（]\s*" + TITLE.replace("+?", "{2,60}?") + r"\s*[\)）]\s*$")  # DB: "32. (…부활(효력회복))"
+# DB 제목에 괄호가 빠진 것 ("47. 설명서 교부 및 보험안내자료 등의 효력"). 앞 조항 바로 다음 번호일 때만 조항으로 봄
+ART_B_BARE = re.compile(r"^(\d+)\.\s+([가-힣][^()（）.]{2,40})$")
+# 본문 인용이 줄에서 나뉘어 줄 머리에 온 것: 앞줄이 조사 · 쉼표로 끝남 ("…본인부담의료비)는" / "제3조(보장종목별 보상내용)")
+CONT_END = re.compile(r"([는은을를의및에와과로,]|또는|에서|따라)$")
+# 현대해상 법규 머리 "법규42  전기통신사업법", 삼성 "[법규1] 의료법"
+LAW_HEAD = re.compile(r"^\[?\s*법규\s*\d+\s*\]?\s+(\S.{1,40})$")
 # 약관 칸 머리
 PART = [
     (re.compile(r"약관\s*이용\s*(가이드북|Guide\s*Book)", re.I), "가이드북"),
@@ -82,7 +90,8 @@ PART = [
 ]
 STD_SPECIAL = re.compile(r"^□\s*(실손의료보험\s*특별약관.*)$")
 SPECIAL = re.compile(r"^(?:\d+\.\s*|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.\s*)?([^①-⑳\s□][^.。]{2,58}특별약관\d?(?:\s*[\(（][^()（）]{2,30}[\)）])?)$")  # 끝이 "특별약관1(중증 비급여 실손의료비)"인 제목도
-HD_SECTION = re.compile(r"^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)\.\s*(\S.{2,50}보장)$")  # 현대: Ⅰ.상해급여실손의료비(갱신형)보장
+HD_SECTION = re.compile(r"^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)\.\s*(\S.{2,50}보장)$")  # 현대: Ⅰ.상해급여실손의료비(갱신형)보장 ("Ⅰ."이 따로 한 줄이면 다음 줄과 합침)
+HD_NUM = re.compile(r"^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.$")
 APPENDIX = re.compile(r"^[<〈【\[]\s*(붙임|불임|별표)\s*(\d*)\s*[>〉】\]]?\s*([^<〈]{0,30})")
 NOISE = re.compile(r"^(☞\s*목차로\s*돌아가기|어려운 용어는 .{0,20}참고.*|\d+\s*/\s*\d+|-\s*\d+\s*-|\[\s*목\s*차\s*\])$")
 # 숫자만 있는 줄은 쪽 번호일 때만 뺌 (page_offsets). 표 안 지급률 "55" 같은 줄은 남김
@@ -109,7 +118,8 @@ def clean_chars(s: str) -> str:
 
 def read_items(pdf: str) -> list[list[tuple]]:
     """쪽마다 읽는 순서대로 (순서, kind, 글) 목록. kind는 text / table. 표 찾기가 느려서 좌표째 캐시."""
-    cache = CACHE / f"{Path(pdf).stem}.{CACHE_VER}.json"
+    digest = hashlib.sha256(Path(pdf).read_bytes()).hexdigest()[:12]  # PDF를 새로 받으면 캐시도 새로
+    cache = CACHE / f"{Path(pdf).stem}.{digest}.{CACHE_VER}.json"
     if cache.exists():
         raw = json.loads(cache.read_text(encoding="utf-8"))
     else:
@@ -213,8 +223,17 @@ def drop_side_tabs(stream: list[tuple]) -> list[tuple]:
 
 
 def clause_key(no: str | None) -> tuple:
-    m = re.match(r"제(\d+)조(?:의(\d+))?", no or "")
-    return (int(m.group(1)), int(m.group(2) or 0)) if m else (0, 0)
+    """"제19조의2" → (19, 2), DB "5-1." → (5, 1)."""
+    m = re.match(r"제(\d+)조(?:의(\d+))?|(\d+)(?:-(\d+))?\.", no or "")
+    if not m:
+        return (0, 0)
+    return (int(m.group(1)), int(m.group(2) or 0)) if m.group(1) else (int(m.group(3)), int(m.group(4) or 0))
+
+
+def file_names() -> dict[str, str]:
+    """documents.csv: doc_id → file_name."""
+    with open(DOC_DIR / "documents.csv", encoding="utf-8", newline="") as f:
+        return {r["doc_id"]: r["file_name"] for r in csv.DictReader(f)}
 
 
 def meta_of(**kv) -> dict:
@@ -232,8 +251,14 @@ def is_toc(lines: list[str]) -> bool:
 def find_refs(text: str, own: str | None, kind: str) -> list[str]:
     refs = []
     if kind == "A":
+        ext, last = False, 0
         for m in re.finditer(r"제\s*(\d+)\s*조(?:\s*의\s*(\d+))?", text):
-            if EXTERNAL.search(text[max(0, m.start() - 12):m.start()]):
+            gap = text[last:m.start()]
+            # 「국민건강보험법」제5조, 제53조, 제54조: 앞 조문이 법 조문이고 사이가 쉼표 · 및 · 항 · 호뿐이면 이것도 법 조문
+            chained = ext and re.fullmatch(r"[\s,·ㆍ및또는과와]*(?:(?:제\s*\d+\s*(?:항|호|목)|의\s*\d+)[\s,·ㆍ및또는과와]*)*", gap)
+            ext = bool(chained or EXTERNAL.search(text[max(0, m.start() - 12):m.start()]))
+            last = m.end()
+            if ext:
                 continue
             refs.append(f"제{m.group(1)}조" + (f"의{m.group(2)}" if m.group(2) else ""))
     else:
@@ -287,12 +312,13 @@ def split_long(text: str) -> list[str]:
 
 def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effective_date) -> list[dict]:
     pdf = glob.glob(str(DOC_DIR / pattern))[0]
-    source = Path(pdf).name
+    source = file_names()[doc_id]  # documents.csv의 file_name 그대로 (표준약관은 "std/…")
+    assert Path(source).name == Path(pdf).name, (source, pdf)
     pages = read_items(pdf)
     drop = repeated_lines(["\n".join(t for _, k, t in items if k == "text") for items in pages], ratio=0.3)
     offsets = page_offsets(pages)
     kind = "B" if company == "DB손해보험" else "A"
-    state = {"policy": "앞부분", "section": None, "no": None, "title": None, "prev": None}
+    state = {"policy": "앞부분", "section": None, "no": None, "title": None, "prev": None, "prev_no": None}
     chunks = []
     for pno, items in enumerate(pages, start=1):
         # 줄로 풀기 (표는 한 덩어리)
@@ -321,13 +347,25 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
             else:
                 segs.append(({"key": key, **state}, k, [s]))
 
+        def accept(key: tuple) -> bool:
+            """새 조항 번호는 앞 조항보다 커야 함 (본문 인용 막기). 1조는 새 약관 시작이라 늘 받음. 별표 안이면 별표 앞 조항과 비교."""
+            cur = state.get("prev_no") if state["policy"] == "별표" else state["no"]
+            return cur is None or key > clause_key(cur) or key == (1, 0)
+
+        last_text, last_head = "", False  # last_head: 앞줄이 "제1관 …" 같은 칸 제목 (조사로 끝나도 인용 아님)
         i = 0
         while i < len(stream):
             k, s = stream[i]
             if k == "table":
                 push("table", s)
+                last_text, last_head = "", False
                 i += 1
                 continue
+            if HD_NUM.match(s) and i + 1 < len(stream) and stream[i + 1][0] == "text":  # 현대 "Ⅰ." / "상해급여…보장"
+                joined = s + " " + stream[i + 1][1]
+                if HD_SECTION.match(joined):
+                    s = joined
+                    i += 1
             # 조항 제목이 두 줄로 나뉜 경우 합침
             if ART_A_OPEN.match(s) and i + 1 < len(stream) and stream[i + 1][0] == "text":
                 joined = s + " " + stream[i + 1][1]
@@ -343,13 +381,24 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
             m_app = APPENDIX.match(s) if len(s) < 70 or re.match(r"^[<\[]\s*붙임\s*\d", s) else None
             m_sec = HD_SECTION.match(s)
             m_a = None
-            if kind == "A":
-                m_a = ART_A.match(s)
-                m_in = None if m_a else ART_A_INLINE.match(s)
-                if m_in and (state["no"] is None or (int(m_in.group(1)), int(m_in.group(2) or 0)) > clause_key(state["no"])):
-                    m_a = m_in  # 본문 속 인용("제18조(…) 제4항")은 번호가 앞 조항보다 작거나 같아서 빠짐
-            m_b = ART_B.match(s) if kind == "B" else None
-            if part:
+            if kind == "A" and (last_head or not CONT_END.search(last_text)):  # 앞줄이 조사로 끝나면 줄에서 나뉜 본문 인용
+                m_a = ART_A.match(s) or ART_A_INLINE.match(s)
+                if m_a and not accept((int(m_a.group(1)), int(m_a.group(2) or 0))):
+                    m_a = None  # 본문 속 인용("제18조(…) 제4항", 특약2 제4조 안의 "제3조(…)")은 번호가 앞 조항보다 작음
+            m_b = None
+            if kind == "B":
+                m_b = ART_B.match(s)
+                if m_b and not accept(clause_key(f"{m_b.group(1)}.")):
+                    m_b = None
+                if not m_b and state["policy"] != "별표" and state["no"]:
+                    m_bare = ART_B_BARE.match(s)
+                    if m_bare and clause_key(f"{m_bare.group(1)}.") == (clause_key(state["no"])[0] + 1, 0):
+                        m_b = m_bare
+            m_law = LAW_HEAD.match(s)
+            if m_law:
+                law = re.sub(r"\s+", " ", m_law.group(1)).strip()
+                state.update(policy="관련 법규", section=law, no=None, title=None, prev=None, prev_no=None)
+            elif part:
                 if part != state["policy"]:  # 쪽마다 위에 찍힌 같은 칸 이름은 무시
                     state.update(policy=part, section=None, no=None, title=None, prev=None)
             elif m_sp or m_std:
@@ -358,12 +407,15 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
                     state.update(policy=name, section=None, no=None, title=None)
             elif m_sec and state["policy"].startswith("보통약관"):
                 state.update(section=m_sec.group(2).strip(), no=None, title=None)
+            elif state["section"] and state["policy"] == "보통약관" and re.match(r"^제\s*1\s*관", s):
+                state.update(section=None, no=None, title=None)  # 현대: 상해 · 질병 보장 뒤 공통 부분 (제1관부터)
             elif m_app:
                 title = re.sub(r"\s+", " ", f"{m_app.group(1)}{m_app.group(2)} {m_app.group(3)}").strip()
                 title = re.sub(r"<개정.*$", "", title).strip().replace("불임", "붙임").replace("_", " ").rstrip(">〉 ")
                 title = re.sub(r"\s+", " ", title)  # D19 원본 오타 "[불임2]", DB "<붙임2_…>"
-                prev = state["policy"] if state["policy"] != "별표" else state.get("prev")
-                state.update(policy="별표", section=None, no=None, title=title, prev=prev)
+                if state["policy"] != "별표":
+                    state.update(prev=state["policy"], prev_no=state["no"])
+                state.update(policy="별표", section=None, no=None, title=title)
             elif m_a:
                 if state["policy"] == "별표" and state.get("prev"):  # 별표 안에서 조항이 나오면 원래 칸으로
                     state["policy"] = state["prev"]
@@ -374,6 +426,8 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
                     state["policy"] = state["prev"]
                 state.update(no=f"{m_b.group(1)}.", title=m_b.group(2).strip())
             push("text", s)
+            last_head = bool(re.match(r"^제\s*\d+\s*(관|장|절)", s)) or (last_head and len(s) < 30 and not m_a)
+            last_text = s
             i += 1
 
         seq = 0
