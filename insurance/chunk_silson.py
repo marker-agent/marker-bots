@@ -1,14 +1,15 @@
-"""실손 약관 → 조항 단위 조각 (jsonl). DB에는 안 넣는다 (meta 칸이 생긴 뒤 따로).
+"""실손 약관 → 조항 단위 조각 (jsonl). DB 넣기는 index_silson.py.
 
 자르는 규칙 (건웅님 요청 12/29):
 - 조항 단위로 자르고, 긴 조항은 ①② 항에서 나눈다.
 - 쪽을 넘는 조항은 쪽마다 나누고 같은 조항 번호를 붙인다.
 - 표는 중간에 끊지 않고 (행 단위), 조각마다 머리 행을 붙인다.
 - id는 <문서 소문자, -d 빼고>-p<쪽>-c<순서>, page는 PDF 첫 장이 1, source는 PDF 파일 이름 (바꾸지 않음).
-- meta: insurance_type("실손") · company · generation · sale_start · sale_end · edition · policy_type · clause_no · clause_title · refs
+- meta: insurance_type("실손") · company · generation · sale_start · sale_end · effective_date · edition · policy_type · clause_no · clause_title · refs
+  값이 없는 키는 넣지 않는다 (null 대신 키를 뺌). refs는 늘 목록.
 
 사용 (marker-bots 맨 위에서, 문서는 HF marker-agent/marker-rag-dec2026-insurance를 data/hf/에 받아 둠):
-    python insurance/chunk_silson.py [INS-D01 ...] [--doc-dir 경로]
+    python insurance/chunk_silson.py [--doc-dir 경로]   (문서 일부만: 뒤에 INS-D01 …)
 출력: data/chunks/ins-silson.jsonl (+ 문서별 요약 출력). 쪽 읽기 캐시는 data/chunks/cache/insurance/
 (find_tables가 느려서 처음에는 10개 문서에 6~7분, 다음부터는 캐시로 몇 초)
 """
@@ -25,39 +26,44 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent  # marker-bots
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "v-table-01"))
-from common import genre  # noqa: E402
 from textprep import clean_table, norm, repeated_lines, split_table  # noqa: E402
 
-DOC_DIR = genre.paths("insurance").DOC_DIR  # --doc-dir로 바꿀 수 있음
+ID_PREFIX = "ins"  # 조각 id 앞부분 (팀 형식: INS-D01 → ins01-p<쪽>-c<순서>). 봇은 id like 'ins%'로 거름
+DOC_DIR = ROOT / "data" / "hf" / "marker-rag-dec2026-insurance"  # --doc-dir로 바꿀 수 있음
 OUT = ROOT / "data" / "chunks" / "ins-silson.jsonl"
 CACHE = ROOT / "data" / "chunks" / "cache" / "insurance"
+CACHE_VER = "v3"  # _read_items를 바꾸면 올림 → 예전 캐시를 안 씀 (캐시는 좌표째 저장, 읽는 순서는 불러온 뒤 정함)
 
 MAX = 1000  # 조각 글자 수 상한 (넘으면 ①② 항에서 나눔)
 MIN = 30  # 이보다 짧은 조각은 같은 조항 다음 조각에 붙임
 
-# 문서 표: (doc_id, 파일 glob, company, generation, edition, sale_start, sale_end)
-# sale_start는 날짜가 확실한 것만 (현대해상 파일 이름 날짜 · 표준약관 시행일). 모르면 None.
+# 문서 표: (doc_id, 파일 glob, company, generation, edition, sale_start, sale_end, effective_date)
+# sale_start는 날짜가 확실한 것만 (현대해상 상품 이름의 날짜). effective_date는 표준약관 시행일. 모르면 None (키를 뺌).
 DOCS = [
-    ("INS-D01", "pdfs/INS-D01 *", "삼성화재", 5, "2605.1", None, None),
-    ("INS-D19", "pdfs/INS-D19 *", "삼성화재", 4, "2404 계약전환용", None, None),
-    ("INS-D12", "pdfs/INS-D12 *", "현대해상", 4, "Hi2307", None, None),
-    ("INS-D13", "pdfs/INS-D13 *", "현대해상", 4, "다이렉트 2026.01.01", "2026-01-01", None),
-    ("INS-D14", "pdfs/INS-D14 *", "현대해상", 5, "다이렉트 2026.05.06", "2026-05-06", None),
-    ("INS-D17", "pdfs/INS-D17 *", "DB손해보험", 4, "다이렉트 2604", None, None),
-    ("INS-D18", "pdfs/INS-D18 *", "DB손해보험", 5, "다이렉트 2605", None, None),
-    ("INS-D22", "std/STD-05-G4 *.pdf", "표준", 4, "2021.7.1 시행본", "2021-07-01", None),
-    ("INS-D23", "std/STD-05-G5 *.pdf", "표준", 5, "2026.5.6 시행본", "2026-05-06", None),
-    ("INS-D24", "std/STD-05 실손*.pdf", "표준", 5, "2027.1.1 시행본", "2027-01-01", None),
+    ("INS-D01", "pdfs/INS-D01 *", "삼성화재", 5, "2605.1", None, None, None),
+    ("INS-D19", "pdfs/INS-D19 *", "삼성화재", 4, "2404 계약전환용", None, None, None),
+    ("INS-D12", "pdfs/INS-D12 *", "현대해상", 4, "Hi2307", None, None, None),
+    ("INS-D13", "pdfs/INS-D13 *", "현대해상", 4, "다이렉트 2026.01.01", "2026-01-01", None, None),
+    ("INS-D14", "pdfs/INS-D14 *", "현대해상", 5, "다이렉트 2026.05.06", "2026-05-06", None, None),
+    ("INS-D17", "pdfs/INS-D17 *", "DB손해보험", 4, "다이렉트 2604", None, None, None),
+    ("INS-D18", "pdfs/INS-D18 *", "DB손해보험", 5, "다이렉트 2605", None, None, None),
+    ("INS-D22", "std/STD-05-G4 *.pdf", "표준", 4, "2021.7.1 시행본", None, None, "2021-07-01"),
+    ("INS-D23", "std/STD-05-G5 *.pdf", "표준", 5, "2026.5.6 시행본", None, None, "2026-05-06"),
+    ("INS-D24", "std/STD-05 실손*.pdf", "표준", 5, "2027.1.1 시행본", None, None, "2027-01-01"),
 ]
 
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 # 조항 머리: "제4조 (보상하지 않는 사항)" · "제4조의2(…)" (삼성 · 현대 · 표준), "5-1. (보험가입금액 한도 등)" (DB)
-ART_A = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【]\s*([^)）】]+?)\s*[\)）】]\s*$")
-# 제목 뒤에 본문이 바로 붙은 줄 (표준약관: "제1조(보장종목) ① 회사가 …"). 조사가 이어지면 본문 속 인용이라 뺌
-ART_A_INLINE = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（]\s*([^)）]{2,40}?)\s*[\)）]\s*(?=[①-⑳]|<개정|<신설|\s+[가-힣「“])(?!\s*(에|의|를|및|와|과|부터|에서|까지|이|가|은|는|에도|로|으로|·|,))")
-ART_A_OPEN = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【][^)）】]*$")
-ART_B = re.compile(r"^(\d+(?:-\d+)?)\.\s*[\(（]\s*([^)）]{2,40}?)\s*[\)）]\s*$")
+# 제목 안에 괄호가 한 겹 더 있어도 됨: "제29조 (보험료의 납입을 연체하여 해지된 계약의 부활(효력회복))"
+TITLE = r"((?:[^()（）【】]|[\(（][^()（）]*[\)）])+?)"
+ART_A = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【]\s*" + TITLE + r"\s*[\)）】]\s*$")
+# 제목 뒤에 본문이 바로 붙은 줄 (표준약관: "제1조(보장종목) ① 회사가 …", "제2조(용어의 정의) 이 약관에서 …").
+# 본문 속 인용은 뺌: 띄어쓰기 없이 조사가 붙음("…)에 따라"), 뒤에 "제4항"·"및"·"또는"이 옴. 번호가 앞 조항보다 커야 함 (chunk_doc)
+ART_A_INLINE = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（]\s*" + TITLE.replace("+?", "{2,60}?") + r"\s*[\)）]"
+                          r"(?=\s*[①-⑳]|\s*<개정|\s*<신설|\s+[가-힣「“])(?!\s+(제\s*\d|및|또는|등|에|의)(?![가-힣]))(?!\s*제\s*\d)")
+ART_A_OPEN = re.compile(r"^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*[\(（【](?:[^)）】]|[\(（][^()（）]*[\)）])*$")
+ART_B = re.compile(r"^(\d+(?:-\d+)?)\.\s*[\(（]\s*" + TITLE.replace("+?", "{2,60}?") + r"\s*[\)）]\s*$")  # DB: "32. (…부활(효력회복))"
 # 약관 칸 머리
 PART = [
     (re.compile(r"약관\s*이용\s*(가이드북|Guide\s*Book)", re.I), "가이드북"),
@@ -78,7 +84,11 @@ STD_SPECIAL = re.compile(r"^□\s*(실손의료보험\s*특별약관.*)$")
 SPECIAL = re.compile(r"^(?:\d+\.\s*|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.\s*)?([^①-⑳\s□][^.。]{2,58}특별약관\d?(?:\s*[\(（][^()（）]{2,30}[\)）])?)$")  # 끝이 "특별약관1(중증 비급여 실손의료비)"인 제목도
 HD_SECTION = re.compile(r"^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)\.\s*(\S.{2,50}보장)$")  # 현대: Ⅰ.상해급여실손의료비(갱신형)보장
 APPENDIX = re.compile(r"^[<〈【\[]\s*(붙임|불임|별표)\s*(\d*)\s*[>〉】\]]?\s*([^<〈]{0,30})")
-NOISE = re.compile(r"^(☞\s*목차로\s*돌아가기|어려운 용어는 .{0,20}참고.*|\d+\s*/\s*\d+|-?\s*\d+\s*-?|\[\s*목\s*차\s*\])$")
+NOISE = re.compile(r"^(☞\s*목차로\s*돌아가기|어려운 용어는 .{0,20}참고.*|\d+\s*/\s*\d+|-\s*\d+\s*-|\[\s*목\s*차\s*\])$")
+# 숫자만 있는 줄은 쪽 번호일 때만 뺌 (page_offsets). 표 안 지급률 "55" 같은 줄은 남김
+BARE_NUM = re.compile(r"^\d{1,4}$")
+# 옆 칸 세로 글자 (보/통/약/관, 별/표): 짧은 한글 줄이 이어져 이 이름이 될 때만 뺌. 혼자 있는 "경우" · "만원"은 본문
+SIDE_TAB = re.compile(r"^(보통약관|특별약관|약관|상품안내|별표|공통사항|보통약관공통사항|특약)$")
 DOTS = re.compile(r"[·…‥\.]{6,}")
 # 다른 법령 · 다른 약관을 가리키는 조문 (refs에서 뺌)
 EXTERNAL = re.compile(r"(법|령|규칙|규정|약관|고시|」|｣|\))\s*$")
@@ -98,17 +108,27 @@ def clean_chars(s: str) -> str:
 
 
 def read_items(pdf: str) -> list[list[tuple]]:
-    """쪽마다 (y, kind, 글) 목록. kind는 text / table. 표 안 글 덩어리는 표 쪽에서 읽음. 표 찾기가 느려서 캐시."""
-    cache = CACHE / (Path(pdf).stem + ".json")
+    """쪽마다 읽는 순서대로 (순서, kind, 글) 목록. kind는 text / table. 표 찾기가 느려서 좌표째 캐시."""
+    cache = CACHE / f"{Path(pdf).stem}.{CACHE_VER}.json"
     if cache.exists():
-        return [[tuple(x) for x in page] for page in json.loads(cache.read_text(encoding="utf-8"))]
-    pages = _read_items(pdf)
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
+        raw = json.loads(cache.read_text(encoding="utf-8"))
+    else:
+        raw = _read_items(pdf)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    pages = []
+    for pg in raw:
+        items = [(Box(*it[:4]), it[4], it[5]) for it in pg["items"]]
+        pages.append([(i, k, t) for i, (_, k, t) in enumerate(reading_order(items, Box(*pg["rect"])))])
     return pages
 
 
-def _read_items(pdf: str) -> list[list[tuple]]:
+class Box:  # pymupdf.Rect 대신 (캐시에서 불러올 때 pymupdf 없이)
+    def __init__(self, x0, y0, x1, y1):
+        self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
+
+
+def _read_items(pdf: str) -> list[dict]:
     import pymupdf
 
     pages = []
@@ -130,21 +150,76 @@ def _read_items(pdf: str) -> list[list[tuple]]:
             for md, box in zip(mds, boxes):
                 if md and len(DOTS.findall(md)) < 3:  # 목차가 표로 잡힌 것은 뺌
                     items.append((box, "table", md))
-            pages.append([(i, k, t) for i, (_, k, t) in enumerate(reading_order(items, page.rect))])  # page.rect는 이미 화면 기준
+            pages.append({"rect": list(page.rect),  # page.rect는 이미 화면 기준
+                          "items": [[*map(float, r), k, t] for r, k, t in items]})
     return pages
 
 
 def reading_order(items: list[tuple], prect) -> list[tuple]:
-    """두 단 쪽(삼성화재)은 왼쪽 단을 위→아래로 다 읽은 뒤 오른쪽 단. 한 단이면 위→아래."""
+    """두 단 쪽(삼성화재)은 왼쪽 단을 위→아래로 다 읽은 뒤 오른쪽 단. 한 단이면 위→아래.
+
+    두 단: 가운데 오른쪽에서 시작하는 덩어리가 3개 이상이거나, 오른쪽에 쪽 높이 20% 넘는 표가 있고,
+    가운데를 넘는 덩어리가 거의 없을 때. (12/30: 오른쪽 단이 큰 표 하나인 쪽(삼성 5세대 24쪽)을 한 단으로 읽던 것 고침)
+    """
     mid = (prect.x0 + prect.x1) / 2
     right = [it for it in items if it[0].x0 >= mid - 5]
     left = [it for it in items if it[0].x0 < mid - 5]
-    two_col = len(right) >= 3 and sum(1 for it in left if it[0].x1 > mid + 15) <= max(1, len(left) // 5)
+    big_table = any(k == "table" and it.y1 - it.y0 >= 0.2 * (prect.y1 - prect.y0) for it, k, _ in right)
+    cross = sum(1 for it in left if it[0].x1 > mid + 15 and it[0].y1 - it[0].y0 > 15)  # 쪽 번호처럼 낮은 줄은 셈에서 뺌
+    two_col = (len(right) >= 3 or big_table) and cross <= max(1, len(left) // 5)
     key = lambda it: (round(it[0].y0), it[0].x0)  # noqa: E731
     if not two_col:
         return sorted(items, key=key)
     # 단에 안 걸치는 맨 위 제목(쪽 전체 폭)은 먼저
     return sorted(left, key=key) + sorted(right, key=key)
+
+
+def page_offsets(pages: list[list[tuple]]) -> set[int]:
+    """숫자만 있는 줄 가운데 쪽 번호인 것: (PDF 쪽 - 숫자)가 문서 쪽의 30% 넘게 같은 값이면 그 차이는 쪽 번호."""
+    c = Counter()
+    for pno, items in enumerate(pages, start=1):
+        seen = set()
+        for _, k, t in items:
+            if k == "text":
+                for line in t.splitlines():
+                    if BARE_NUM.match(line.strip()):
+                        seen.add(pno - int(line.strip()))
+        c.update(seen)
+    return {off for off, n in c.items() if n >= 0.3 * len(pages)}
+
+
+def drop_side_tabs(stream: list[tuple]) -> list[tuple]:
+    """짧은 한글 줄(2글자 이하)이 이어진 곳에서, 붙이면 SIDE_TAB 이름이 되는 부분(2줄 이상)만 뺌."""
+    short = [k == "text" and len(s) <= 2 and re.fullmatch(r"[가-힣]+", s) is not None for k, s in stream]
+    drop = set()
+    i = 0
+    while i < len(stream):
+        if not short[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(stream) and short[j]:
+            j += 1
+        a = i
+        while a < j - 1:  # 이어진 짧은 줄 안에서 가장 긴 이름부터
+            b = next((b for b in range(j, a + 1, -1) if SIDE_TAB.match("".join(s for _, s in stream[a:b]))), None)
+            if b:
+                drop.update(range(a, b))
+                a = b
+            else:
+                a += 1
+        i = j
+    return [x for n, x in enumerate(stream) if n not in drop]
+
+
+def clause_key(no: str | None) -> tuple:
+    m = re.match(r"제(\d+)조(?:의(\d+))?", no or "")
+    return (int(m.group(1)), int(m.group(2) or 0)) if m else (0, 0)
+
+
+def meta_of(**kv) -> dict:
+    """값이 없는(None) 키는 뺀다 (건웅님 12/30). refs는 빈 목록이어도 둠."""
+    return {k: v for k, v in kv.items() if v is not None}
 
 
 def is_toc(lines: list[str]) -> bool:
@@ -210,11 +285,12 @@ def split_long(text: str) -> list[str]:
     return merged
 
 
-def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end) -> list[dict]:
+def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effective_date) -> list[dict]:
     pdf = glob.glob(str(DOC_DIR / pattern))[0]
     source = Path(pdf).name
     pages = read_items(pdf)
     drop = repeated_lines(["\n".join(t for _, k, t in items if k == "text") for items in pages], ratio=0.3)
+    offsets = page_offsets(pages)
     kind = "B" if company == "DB손해보험" else "A"
     state = {"policy": "앞부분", "section": None, "no": None, "title": None, "prev": None}
     chunks = []
@@ -229,9 +305,10 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end) -> l
                 s = line.strip()
                 if not s or norm(s) in drop or NOISE.match(s):
                     continue
-                if len(s) <= 2 and re.fullmatch(r"[가-힣]+", s):  # 세로 칸 글자 (보/통/약/관)
+                if BARE_NUM.match(s) and pno - int(s) in offsets:  # 쪽 번호
                     continue
                 stream.append(("text", s))
+        stream = drop_side_tabs(stream)
         text_lines = [s for k, s in stream if k == "text"]
         if is_toc(text_lines):
             continue
@@ -265,7 +342,12 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end) -> l
             # 별표 · 붙임 제목 (한 줄 전체가 제목). 별표 안에서 조항 제목을 만나면 원래 칸으로 돌아감
             m_app = APPENDIX.match(s) if len(s) < 70 or re.match(r"^[<\[]\s*붙임\s*\d", s) else None
             m_sec = HD_SECTION.match(s)
-            m_a = (ART_A.match(s) or ART_A_INLINE.match(s)) if kind == "A" else None
+            m_a = None
+            if kind == "A":
+                m_a = ART_A.match(s)
+                m_in = None if m_a else ART_A_INLINE.match(s)
+                if m_in and (state["no"] is None or (int(m_in.group(1)), int(m_in.group(2) or 0)) > clause_key(state["no"])):
+                    m_a = m_in  # 본문 속 인용("제18조(…) 제4항")은 번호가 앞 조항보다 작거나 같아서 빠짐
             m_b = ART_B.match(s) if kind == "B" else None
             if part:
                 if part != state["policy"]:  # 쪽마다 위에 찍힌 같은 칸 이름은 무시
@@ -299,10 +381,10 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end) -> l
         carry_key = None
         for st, k, body in segs:
             policy = st["policy"] + (f" · {st['section']}" if st["section"] else "")
-            base_meta = {
-                "insurance_type": "실손", "company": company, "generation": gen, "sale_start": sale_start, "sale_end": sale_end,
-                "edition": edition, "policy_type": policy, "clause_no": st["no"], "clause_title": st["title"],
-            }
+            base_meta = meta_of(
+                insurance_type="실손", company=company, generation=gen, sale_start=sale_start, sale_end=sale_end,
+                effective_date=effective_date, edition=edition, policy_type=policy, clause_no=st["no"], clause_title=st["title"],
+            )
             if k == "table":
                 pieces, ctype = split_table(body[0], MAX), "표"
             else:
@@ -319,7 +401,7 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end) -> l
                 head = f"[{policy}" + (f" · {st['no']} {st['title']}" if st["no"] else "") + "]"
                 content = piece if piece.startswith((st["no"] or "\0")) else head + "\n" + piece
                 chunks.append({
-                    "id": f"{doc_id.lower().replace('-d', '')}-p{pno}-c{seq}",
+                    "id": f"{ID_PREFIX}{doc_id[5:]}-p{pno}-c{seq}",
                     "source": source, "page": pno, "chunk_type": ctype, "content": content,
                     "meta": {**base_meta, "refs": find_refs(piece, st["no"], kind)},
                 })
@@ -329,11 +411,13 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end) -> l
             seq += 1
             st = segs[-1][0]
             chunks.append({
-                "id": f"{doc_id.lower().replace('-d', '')}-p{pno}-c{seq}", "source": source, "page": pno,
+                "id": f"{ID_PREFIX}{doc_id[5:]}-p{pno}-c{seq}", "source": source, "page": pno,
                 "chunk_type": "문단", "content": carry,
-                "meta": {"insurance_type": "실손", "company": company, "generation": gen, "sale_start": sale_start, "sale_end": sale_end,
-                         "edition": edition, "policy_type": st["policy"] + (f" · {st['section']}" if st["section"] else ""),
-                         "clause_no": st["no"], "clause_title": st["title"], "refs": find_refs(carry, st["no"], kind)},
+                "meta": {**meta_of(insurance_type="실손", company=company, generation=gen, sale_start=sale_start, sale_end=sale_end,
+                                   effective_date=effective_date, edition=edition,
+                                   policy_type=st["policy"] + (f" · {st['section']}" if st["section"] else ""),
+                                   clause_no=st["no"], clause_title=st["title"]),
+                         "refs": find_refs(carry, st["no"], kind)},
             })
     return chunks
 
@@ -357,7 +441,7 @@ def main():
         cs = chunk_doc(*d)
         allc += cs
         pol = Counter(c["meta"]["policy_type"].split(" · ")[0] for c in cs)
-        withno = sum(1 for c in cs if c["meta"]["clause_no"])
+        withno = sum(1 for c in cs if c["meta"].get("clause_no"))
         lens = sorted(len(c["content"]) for c in cs)
         print(f"{d[0]} {len(cs):5}조각 조항번호 {withno/len(cs):.0%} 표 {sum(c['chunk_type']=='표' for c in cs):4} "
               f"길이 중간 {lens[len(lens)//2]} 최대 {lens[-1]} | {dict(pol.most_common(6))}")
