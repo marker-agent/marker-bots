@@ -80,3 +80,9 @@ def test_refs_skip_chained_law_articles():
 def test_law_head():
     assert cs.LAW_HEAD.match("법규42  전기통신사업법").group(1) == "전기통신사업법"
     assert cs.LAW_HEAD.match("[법규1] 의료법").group(1) == "의료법"
+
+
+def test_hyundai_rider_section_and_list_item():
+    assert cs.HD_RIDER_SECTION.match("1. 상해비급여실손의료비(갱신형)보장").group(1) == "상해비급여실손의료비(갱신형)보장"
+    assert not cs.HD_RIDER_SECTION.match("3. 출생일 기준의 태아보장기간 및 출생일 이후의 보험기간 및 납입기간")
+    assert cs.LIST_ITEM.match("2. 상해보험")

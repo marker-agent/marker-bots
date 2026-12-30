@@ -92,6 +92,9 @@ STD_SPECIAL = re.compile(r"^□\s*(실손의료보험\s*특별약관.*)$")
 SPECIAL = re.compile(r"^(?:\d+\.\s*|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.\s*)?([^①-⑳\s□][^.。]{2,58}특별약관\d?(?:\s*[\(（][^()（）]{2,30}[\)）])?)$")  # 끝이 "특별약관1(중증 비급여 실손의료비)"인 제목도
 HD_SECTION = re.compile(r"^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)\.\s*(\S.{2,50}보장)$")  # 현대: Ⅰ.상해급여실손의료비(갱신형)보장 ("Ⅰ."이 따로 한 줄이면 다음 줄과 합침)
 HD_NUM = re.compile(r"^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.$")
+# 현대 비급여 특약 안 보장 칸: "1. 상해비급여실손의료비(갱신형)보장" (특약 안에서만)
+HD_RIDER_SECTION = re.compile(r"^\d\.\s*(\S.{2,50}보장)$")
+LIST_ITEM = re.compile(r"^\d+\.\s")
 APPENDIX = re.compile(r"^[<〈【\[]\s*(붙임|불임|별표)\s*(\d*)\s*[>〉】\]]?\s*([^<〈]{0,30})")
 NOISE = re.compile(r"^(☞\s*목차로\s*돌아가기|어려운 용어는 .{0,20}참고.*|\d+\s*/\s*\d+|-\s*\d+\s*-|\[\s*목\s*차\s*\])$")
 # 숫자만 있는 줄은 쪽 번호일 때만 뺌 (page_offsets). 표 안 지급률 "55" 같은 줄은 남김
@@ -380,6 +383,7 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
             # 별표 · 붙임 제목 (한 줄 전체가 제목). 별표 안에서 조항 제목을 만나면 원래 칸으로 돌아감
             m_app = APPENDIX.match(s) if len(s) < 70 or re.match(r"^[<\[]\s*붙임\s*\d", s) else None
             m_sec = HD_SECTION.match(s)
+            m_rsec = HD_RIDER_SECTION.match(s) if kind == "A" and "특별약관" in state["policy"] else None
             m_a = None
             if kind == "A" and (last_head or not CONT_END.search(last_text)):  # 앞줄이 조사로 끝나면 줄에서 나뉜 본문 인용
                 m_a = ART_A.match(s) or ART_A_INLINE.match(s)
@@ -390,7 +394,9 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
                 m_b = ART_B.match(s)
                 if m_b and not accept(clause_key(f"{m_b.group(1)}.")):
                     m_b = None
-                if not m_b and state["policy"] != "별표" and state["no"]:
+                nxt = stream[i + 1][1] if i + 1 < len(stream) and stream[i + 1][0] == "text" else ""
+                # 본문 번호 목록("1. 생명보험 / 2. 상해보험 / 3. 화재·도난…")은 괄호 없는 제목으로 보지 않음
+                if not m_b and state["policy"] != "별표" and state["no"] and not LIST_ITEM.match(last_text) and not LIST_ITEM.match(nxt):
                     m_bare = ART_B_BARE.match(s)
                     if m_bare and clause_key(f"{m_bare.group(1)}.") == (clause_key(state["no"])[0] + 1, 0):
                         m_b = m_bare
@@ -407,6 +413,8 @@ def chunk_doc(doc_id, pattern, company, gen, edition, sale_start, sale_end, effe
                     state.update(policy=name, section=None, no=None, title=None)
             elif m_sec and state["policy"].startswith("보통약관"):
                 state.update(section=m_sec.group(2).strip(), no=None, title=None)
+            elif m_rsec:
+                state.update(section=m_rsec.group(1).strip(), no=None, title=None)  # 현대 비급여 특약: 상해 · 질병 · 3대비급여
             elif state["section"] and state["policy"] == "보통약관" and re.match(r"^제\s*1\s*관", s):
                 state.update(section=None, no=None, title=None)  # 현대: 상해 · 질병 보장 뒤 공통 부분 (제1관부터)
             elif m_app:
