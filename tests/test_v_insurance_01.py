@@ -230,3 +230,37 @@ def test_asks_days_for_room_only():
     s = first(generation=4, visit="입원", pay="비급여", items=[{"name": "1인실", "amount": 3000000}])
     assert rules.decide(s, 0, TODAY, per_day=yes)["missing"] == ["days"]
     assert rules.decide(rules.merge(s, {"days": 3}, "reply", True), 1, TODAY, per_day=yes)["step"] == "go"
+
+
+# ── 답이 달라질 때만 묻기 ──
+def same_rule(name, pay):
+    """coverage.by_visit 대신: 입원 · 통원 규칙이 같은 치료"""
+    return False
+
+
+def test_amount_without_treatment_name_uses_general_rule():
+    s = first(generation=4, visit="통원", pay="급여", items=[{"name": None, "amount": 8000}])
+    assert rules.decide(s, 0, TODAY)["step"] == "go"
+    assert rules.decide({**s, "visit": None}, 0, TODAY)["missing"] == ["visit"]  # 입원 · 통원은 공제가 다르다
+    assert rules.decide({**s, "pay": None}, 0, TODAY)["missing"] == ["treatment"]
+
+
+def test_nonpay_without_treatment_name_still_asks_severe():
+    s = first(generation=5, visit="통원", pay="비급여", items=[{"name": None, "amount": 200000}])
+    assert rules.decide(s, 0, TODAY, by_severe=yes)["missing"] == ["severe"]
+    assert rules.decide({**s, "severe": False}, 0, TODAY, by_severe=yes)["step"] == "go"
+
+
+def test_visit_is_not_asked_when_rule_is_the_same():
+    s = first(generation=4, pay="비급여", items=[{"name": "체외충격파", "amount": 50000}])
+    assert rules.decide(s, 0, TODAY)["missing"] == ["visit"]
+    plan = rules.decide(s, 0, TODAY, by_visit=same_rule)
+    assert plan["step"] == "go" and plan["cases"] == [{"generation": 4, "visit": None, "pay": "비급여"}]
+
+
+def test_coverage_with_topic_does_not_ask_treatment():
+    s = rules.merge({}, {"kinds": ["coverage"], "generation": 4}, "new", False)
+    assert rules.decide(s, 0, TODAY)["missing"] == ["treatment"]
+    assert rules.decide({**s, "topic": "우울증"}, 0, TODAY)["step"] == "go"
+    assert rules.decide({**s, "topic": "우울증", "generation": None}, 0, TODAY)["missing"] == ["generation"]
+    assert rules.merge({**s, "topic": "우울증"}, {"kinds": ["coverage"]}, "new", False)["topic"] is None

@@ -262,6 +262,13 @@ def by_severe(treatment: str) -> bool:
     return {_severity(r) for r in lookup(5, treatment, None, "비급여")} >= {True, False}
 
 
+def by_visit(treatment: str, pay: str | None = None) -> bool:
+    """입원인지 통원인지에 따라 규칙이 갈리는 치료인가."""
+    def ids(gen: int, visit: str) -> set[str]:
+        return {r["id"] for r in lookup(gen, treatment, visit, pay_of(treatment) or pay)}
+    return any(ids(g, "입원") != ids(g, "통원") for g in (4, 5))
+
+
 def per_day(treatment: str) -> bool:
     """입원 일수를 알아야 계산되는 치료인가 (상급병실료)."""
     return any(r["limit_day"] for g in (4, 5) for r in lookup(g, treatment, "입원", "비급여"))

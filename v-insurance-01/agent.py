@@ -21,6 +21,8 @@ REFUSE = "가지고 있는 약관에서 확인할 수 없어 답변드리기 어
 NO_EVIDENCE = "근거없음"  # LLM이 답을 못 찾았을 때 쓰는 말
 TOGETHER = "같은 날 받은 것으로 보고 합쳐서 계산했어요. 다른 날 받았다면 공제를 날마다 해서 금액이 달라져요."
 FIRST_TIME = "올해 처음 받는 것으로 계산했어요. 올해 이미 받은 보험금이나 쓴 횟수가 있으면 달라질 수 있어요."
+UNNAMED = "도수치료 · 체외충격파 · 증식치료 · 주사 · MRI · 상급병실료가 아닌 비급여로 계산했어요. 여기에 해당하면 금액이 달라져요."
+VAGUE = ("진료", "치료", "검사", "수술", "시술", "진료비", "치료비", "검사비", "수술비", "병원비")  # 어떤 치료인지 알 수 없는 이름
 SPECIAL = "산정특례"  # 5세대 비급여는 이 대상인지에 따라 규칙이 갈린다
 
 SYSTEM = """너는 실손보험 상담 챗봇이다. 도구로 약관을 확인하고, 확인한 것만으로 답한다.
@@ -109,6 +111,8 @@ class Desk:
         names = [i["name"] for i in self.slots.get("items") or [] if i.get("name")]
         if not treatment and len(names) == 1:  # 치료를 빼면 일반 규칙이 나와 전용 한도를 놓친다 (12/30: MRI에 통원 1회 한도를 잘못 씀)
             treatment = names[0]
+        elif not treatment and not names:
+            treatment = self._topic()
         rules = coverage.lookup(generation, treatment, visit or self.slots.get("visit"), self._pay(treatment) or pay, self.slots.get("severe"))
         self.rules |= {r["id"]: r for r in rules}
         return "\n".join(f"{_marks(self.cite_rule(r))} id={r['id']} · {rule_line(r)}" for r in rules) or "맞는 규칙이 없어요."
@@ -151,6 +155,17 @@ class Desk:
     def _pay(self, treatment: str | None) -> str | None:
         return (coverage.pay_of(treatment) if treatment else None) or self.slots.get("pay")
 
+    def _topic(self) -> str | None:
+        """치료 이름이 없을 때 규칙표에서 찾을 병 · 상황. 검진 뒤 추가 검사는 보상하므로 검진 면책에 걸리지 않게 뺀다."""
+        topic = self.slots.get("topic")
+        return None if not topic or "검진" in topic else topic
+
+    def unnamed(self) -> bool:
+        """어떤 치료인지 모른 채 일반 비급여 규칙으로 계산했나."""
+        vague = any(i.get("amount") is not None and (not i.get("name") or i["name"].replace("비급여", "").strip() in VAGUE)
+                    for i in self.slots.get("items") or [])
+        return vague and any(c["ok"] and c["pay"] == "비급여" for c in self.expected())
+
     def targets(self) -> list[dict]:
         """금액 질문에서 계산할 것 (compute에 넣을 값). 치료 이름 · 세대 · 급여로 코드가 정한다.
 
@@ -159,7 +174,8 @@ class Desk:
         """
         if "amount" not in self.slots.get("kinds", []):
             return []
-        items = [i for i in self.slots.get("items") or [] if i.get("amount") is not None and i.get("name")]
+        items = [{**i, "name": i.get("name") or self._topic() or "진료비"}
+                 for i in self.slots.get("items") or [] if i.get("amount") is not None]
         names = [i["name"] for i in items]
         groups: dict[tuple, dict] = {}
         for c, case in enumerate(self.cases):
@@ -197,6 +213,11 @@ def _won(n: int) -> str:
     return f"{n:,}원"
 
 
+def _hospital(label: str) -> str:
+    """규칙표의 '상급종합병원' 칸에는 종합병원도 들어간다. 빼고 쓰면 종합병원을 '병원'으로 읽는다."""
+    return label.replace("상급종합병원", "상급종합병원 · 종합병원")
+
+
 LIMITS = (("limit_visit", "1회 한도"), ("limit_day", "1일 평균 한도"), ("limit_year", "1년 한도"), ("self_cap_year", "1년 자기부담 상한"))
 
 
@@ -205,11 +226,11 @@ def rule_line(r: dict) -> str:
     if r["covered"]:
         parts = [f"자기부담률 {r['self_pct']}%" if r["self_pct"] is not None else "자기부담률은 약관만으로 정해지지 않음"]
         if r["min_deduct"]:
-            parts.append("1회 최소 공제 " + ", ".join(f"{k} {_won(v)}" for k, v in r["min_deduct"].items()))
+            parts.append("1회 최소 공제 " + ", ".join(f"{_hospital(k)} {_won(v)}" for k, v in r["min_deduct"].items()))
         parts += [f"{name} {_won(r[k])}" for k, name in LIMITS if r[k]]
         if r["limit_count"]:
             parts.append(f"1년 {r['limit_count']}회까지")
-        parts += [f"{h} {name} {_won(v[k])}" for h, v in (r.get("by_hospital") or {}).items() for k, name in LIMITS if v.get(k)]
+        parts += [f"{_hospital(h)} {name} {_won(v[k])}" for h, v in (r.get("by_hospital") or {}).items() for k, name in LIMITS if v.get(k)]
     else:
         parts = ["보상하지 않음"]
     return f"{head}: {', '.join(parts)}" + (f". {r['note']}" if r["note"] else "")
@@ -218,7 +239,7 @@ def rule_line(r: dict) -> str:
 def calc_line(c: dict) -> str:
     if not c["ok"]:
         return c["reason"]
-    return "\n".join((f"{case['hospital']}: " if case["hospital"] else "") + " ".join(case["steps"]) for case in c["cases"])
+    return "\n".join((f"{_hospital(case['hospital'])}: " if case["hospital"] else "") + " ".join(case["steps"]) for case in c["cases"])
 
 
 def case_text(cases: list[dict], severe: bool | None = None) -> str:
@@ -289,6 +310,8 @@ def answer(question: str, slots: dict, cases: list[dict], llm=None, outside: str
             t = t.replace(line, "").strip()
         if any(c["ok"] and c["together"] for c in must) and TOGETHER not in t:
             t += "\n\n" + TOGETHER
+        if desk.unnamed():
+            t += "\n\n" + UNNAMED
         if any(c["ok"] for c in must) and "올해 처음" not in t:
             t += "\n\n" + FIRST_TIME
         return {"text": t, "sources": desk.sources, "calcs": list(desk.calcs.values()), "rules": list(desk.rules.values()),

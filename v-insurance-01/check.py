@@ -2,6 +2,7 @@
 
 - 근거 번호 [n]이 실제로 본 조각인가, 근거가 하나라도 있나
 - 답 속 금액 · % · 횟수가 계산기 · 규칙표 · 근거 조각 · 사용자가 말한 값에 있나
+- 보장받는 비율과 본인이 내는 비율이 바뀌지 않았나
 - 계산해야 할 금액이 답에 다 들어 있나, 계산할 수 없는데 받을 금액을 말하지 않나
 """
 
@@ -24,6 +25,12 @@ GET_AFTER = re.compile(r"(?:을|를|은|는|이|가)?\s*(?:정도 |모두 |다 )
 GET_BEFORE = re.compile(r"(?:돌려받(?:는|을|으실)|환급(?:받는|받을)?|받을|받으실) ?(?:금액|돈|보험금|액)?[은는이가]? ?(?:약 )?$")
 OWN_AFTER = re.compile(r"(?:을|를|은|는|이|가)?\s*(?:본인이|직접|본인)?\s*(?:부담|내야|내셔야)")
 OWN_BEFORE = re.compile(r"(?:본인이? ?부담(?:하는|할|금)?|자기부담금?) ?(?:금액|돈)?[은는이가]? ?(?:약 )?$")
+
+# 비율 바로 뒤 · 바로 앞의 말로 보장받는 비율인지 본인이 내는 비율인지 본다
+_PCT = r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트)"
+COVER_PCT = re.compile(_PCT + r"(?:에 해당하는 금액)?[를을만]?\s*(?:까지 )?(?:보장|보상|지급|환급|돌려)(?!\S{0,3}\s?않)")
+OWN_PCT = re.compile(_PCT + r"(?:에 해당하는 금액)?[를을만]?\s*(?:본인이 |직접 )?(?:부담|공제|내야|내셔야|빼)|자기부담[률금]?[은이]?\s*" + _PCT)
+
 
 def _f(s: str | None) -> float:
     return float(s.replace(",", "")) if s else 0.0
@@ -107,6 +114,15 @@ def _swapped(text: str, calcs: list[dict], slots: dict) -> list[int]:
     return sorted(bad)
 
 
+def _swapped_pct(text: str, rules: list[dict]) -> list[float]:
+    """내가 내는 비율을 보장받는다고 쓰거나, 보장받는 비율을 내가 낸다고 쓴 것 (예: 자기부담률 20%인데 "20%를 보장")."""
+    own = {float(r["self_pct"]) for r in rules if r.get("self_pct") is not None}
+    cover = {100 - p for p in own}
+    said_cover = {float(m[1]) for m in COVER_PCT.finditer(text)}
+    said_own = {float(m[1] or m[2]) for m in OWN_PCT.finditer(text)}
+    return sorted((said_cover & own - cover) | (said_own & cover - own))
+
+
 def problems(text: str, sources: list[dict], calcs: list[dict], rules: list[dict], user_text: str, slots: dict,
              must: list[dict] = ()) -> list[str]:
     """어긋난 점 목록. 비어 있으면 그대로 내보낸다. must: 답에 꼭 있어야 하는 계산 결과."""
@@ -131,6 +147,8 @@ def problems(text: str, sources: list[dict], calcs: list[dict], rules: list[dict
         out.append("답에 빠진 계산 결과예요: " + ", ".join(f"{n:,}원" for n in sorted(lost)))
     if swapped := _swapped(text, [*calcs, *must], slots):
         out.append("돌려받을 금액과 본인이 내는 금액이 바뀌었어요: " + ", ".join(f"{n:,}원" for n in swapped))
+    if swapped := _swapped_pct(text, rules):
+        out.append("보장받는 비율과 본인이 내는 비율이 바뀌었어요: " + ", ".join(f"{p:g}%" for p in swapped))
     if must and not any(c["ok"] for c in must):  # 계산할 수 없는데 받을 금액을 말함
         if all("보상하지 않" in c["reason"] for c in must) and not NOTHING.search(text):
             out.append("보상하지 않는 치료라고 분명히 알려야 해요.")

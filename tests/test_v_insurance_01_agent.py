@@ -360,3 +360,40 @@ def test_blank_words_from_llm_do_not_break_extract():
             "assert e.join_year is None and e.visit is None and e.generation == 4 and e.kinds == ['amount'] and e.items[0].amount is None and e.unknown == []")
     done = subprocess.run([sys.executable, "-c", code], cwd=BOT, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr[-800:]
+
+
+# ── 치료 이름 없이 답하기 · 비율 뒤바뀜 · 종합병원 ──
+def test_unnamed_amount_uses_general_rule_and_tells_exceptions(bot):
+    def run(pay, **over):
+        s = slots(pay=pay, hospital="의원", items=[{"name": None, "amount": 80000, "count": None}], **over)
+        llm = FakeLLM([("find_rules", {"generation": 4})], "틀린 답", "또 틀린 답")
+        return bot.agent.answer("8만 원 냈어요", s, [case(pay=pay)], llm)
+    r = run("급여")
+    assert r["calcs"][0]["cases"][0]["refund"] == 64000 and bot.agent.UNNAMED not in r["text"]
+    r = run("비급여")
+    assert r["calcs"][0]["cases"][0]["refund"] == 50000 and bot.agent.UNNAMED in r["text"]
+
+
+def test_unnamed_amount_keeps_exclusion_of_the_topic(bot):
+    items = [{"name": None, "amount": 1000000, "count": None}]
+    desk = bot.agent.Desk("", slots(pay="급여", visit="입원", topic="출산", items=items), [case(visit="입원", pay="급여")])
+    assert [c["ok"] for c in desk.expected()] == [False]
+    desk = bot.agent.Desk("", slots(pay="비급여", topic="건강검진 이상 소견", items=items), [case(pay="비급여")])
+    assert [c["ok"] for c in desk.expected()] == [True]  # 검진 뒤 추가 검사는 보상한다
+
+
+@pytest.mark.parametrize("text, bad", [
+    ("본인부담금의 20%를 보장해요", [20]), ("20%에 해당하는 금액을 보상해요", [20]), ("80%를 본인이 부담해요", [80]),
+    ("자기부담률은 80%예요", [80]), ("80%를 보장하고 20%를 부담해요", []), ("자기부담률 20%를 빼고 보상해요", []),
+    ("20%를 공제한 뒤 지급해요", []), ("20%는 보장하지 않아요", []),
+])
+def test_swapped_percent_is_caught(bot, text, bad):
+    rule = bot.coverage.lookup(4, None, "입원", "급여")
+    assert bot.check._swapped_pct(text, rule) == bad
+    half = bot.coverage.lookup(5, None, "통원", "비급여", False)
+    assert bot.check._swapped_pct("50%를 보장해요. 50%를 부담해요", half) == []
+
+
+def test_general_hospital_is_named_with_big_one(bot):
+    line = bot.agent.rule_line(bot.coverage.lookup(4, None, "통원", "급여")[0])
+    assert "병원 10,000원, 상급종합병원 · 종합병원 20,000원" in line

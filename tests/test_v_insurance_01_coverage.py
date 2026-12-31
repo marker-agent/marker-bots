@@ -221,3 +221,8 @@ def test_room_fee_by_other_names():
         assert ids(4, name, "입원", "비급여") == {"g4-nonpay-room"} and cov.per_day(name), name
     assert cov.pay_of("1인실") == "비급여" and cov.pay_of("병실료") is None
     assert ids(4, "병실료", "입원", "급여") == {"g4-pay-inpatient"}
+
+
+def test_by_visit():
+    assert not cov.by_visit("체외충격파") and not cov.by_visit("주사", "비급여") and not cov.by_visit("MRI", "비급여")
+    assert cov.by_visit("주사") and cov.by_visit("위내시경", "비급여") and cov.by_visit("진료비", "급여")

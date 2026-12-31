@@ -36,8 +36,8 @@ PAYS = ("급여", "비급여")
 
 # 새 질문이 와도 남기는 가입 정보 / 질문마다 새로 채우는 정보
 PROFILE = ("join_year", "join_month", "join_day", "generation", "switched", "switch_year", "switch_month", "renewed", "company")
-# severe: 산정특례 대상인가, days: 입원 일수
-QUESTION = ("visit", "pay", "hospital", "severe", "days")
+# topic: 치료 이름 대신 말한 병 · 상황, severe: 산정특례 대상인가, days: 입원 일수
+QUESTION = ("topic", "visit", "pay", "hospital", "severe", "days")
 
 
 def clean(value):
@@ -237,21 +237,50 @@ def _no(name: str) -> None:
     return None
 
 
+def _yes(name: str, pay: str | None) -> bool:
+    return True
+
+
+FEE = "진료비"  # 치료 이름도 병도 모를 때 쓰는 이름 (규칙표에서 일반 규칙이 나온다)
+
+
+def words(slots: dict) -> list[str]:
+    """규칙표에서 찾을 말: 치료 이름들. 하나도 없으면 병 · 상황, 그것도 없으면 "진료비"."""
+    return [i["name"] for i in slots.get("items", []) if i["name"]] or [slots.get("topic") or FEE]
+
+
+def _treatment_known(slots: dict) -> bool:
+    """치료 이름이 없어도 답할 수 있나. 보장 질문은 병 · 상황을 말했으면, 금액 질문은 일반 규칙을 고를 수 있으면 된다."""
+    if any(i["name"] for i in slots.get("items", [])):
+        return True
+    if "amount" in slots["kinds"]:  # 비급여는 치료마다 규칙이 달라, 답에 어떤 치료면 달라지는지 붙인다 (agent.UNNAMED)
+        return slots.get("pay") == "급여" or slots.get("pay") == "비급여" and slots.get("visit") in VISITS
+    return bool(slots.get("topic"))
+
+
+def _visit_matters(slots: dict, by_visit) -> bool:
+    """입원인지 통원인지에 따라 규칙이 달라지나 (체외충격파처럼 같으면 묻지 않는다)."""
+    return any(by_visit(w, slots.get("pay")) for w in words(slots))
+
+
 def _ask_severe(slots: dict, today: date, pay_of, by_severe) -> bool:
     """산정특례 대상인지 물어야 하나: 5세대이고, 비급여일 수 있고, 대상인지에 따라 규칙이 갈리는 치료."""
     if slots.get("severe") is not None or slots.get("pay") == "급여" or generations(slots, today) != [5]:
         return False
-    return any(i["name"] and pay_of(i["name"]) != "급여" and by_severe(i["name"]) for i in slots.get("items", []))
+    named = any(i["name"] for i in slots.get("items", []))
+    if not named and not ("amount" in slots["kinds"] and slots.get("pay") == "비급여"):
+        return False
+    return any(pay_of(w) != "급여" and by_severe(w) for w in words(slots))
 
 
-def missing(slots: dict, today: date, pay_of=_no, by_severe=_no, per_day=_no) -> list[str]:
-    """답하려면 꼭 필요한데 없는 정보. 뒤의 셋은 치료 이름을 받는 규칙표 함수 (coverage.pay_of · by_severe · per_day)."""
+def missing(slots: dict, today: date, pay_of=_no, by_severe=_no, per_day=_no, by_visit=_yes) -> list[str]:
+    """없으면 답이 달라지는 정보. 뒤의 넷은 치료 이름을 받는 규칙표 함수 (coverage.pay_of · by_severe · per_day · by_visit)."""
     needs = dict.fromkeys(n for k in slots["kinds"] for n in NEEDS.get(k, ()))
     items = slots.get("items", [])
     have = {
         "generation": len(generations(slots, today)) == 1,
-        "treatment": any(i["name"] for i in items),
-        "visit": slots.get("visit") in VISITS,
+        "treatment": _treatment_known(slots),
+        "visit": slots.get("visit") in VISITS or not _visit_matters(slots, by_visit),
         # 치료를 모르면 급여인지부터 묻지 않는다 (도수치료처럼 이름만으로 정해질 수 있다)
         "pay": _pay_known(slots, pay_of) or not any(i["name"] for i in items),
         "severe": not _ask_severe(slots, today, pay_of, by_severe),
@@ -306,7 +335,7 @@ UNSUPPORTED = ("{gens}세대 실손보험은 아직 다루지 않아 답변드�
                "5세대(2026년 5월 6일부터)만 안내하고 있어요. 가입한 보험사에 확인해 주세요.")
 
 
-def cases(slots: dict, today: date, pay_of=_no) -> list[dict]:
+def cases(slots: dict, today: date, pay_of=_no, by_visit=_yes) -> list[dict]:
     """답할 경우 목록. 정보가 다 있으면 1개, 모르는 것이 남으면 세대 · 급여/비급여 · 입원/통원으로 나눈다 (최대 MAX_CASES개)."""
     needs = {n for k in slots["kinds"] for n in NEEDS.get(k, ())}
     if "generation" not in needs:
@@ -314,7 +343,7 @@ def cases(slots: dict, today: date, pay_of=_no) -> list[dict]:
         return [{"generation": found[0] if len(found) == 1 else None, "visit": slots.get("visit"), "pay": slots.get("pay")}]
     gens = [g for g in generations(slots, today) if g in SUPPORTED] or list(SUPPORTED)
     visits = [slots.get("visit")]
-    if "visit" in needs and slots.get("visit") not in VISITS:
+    if "visit" in needs and slots.get("visit") not in VISITS and _visit_matters(slots, by_visit):
         visits = ["입원", "통원"]
     pays = [slots.get("pay")]
     if "pay" in needs and any(i["name"] for i in slots.get("items", [])) and not _pay_known(slots, pay_of):
@@ -334,20 +363,20 @@ def _notice(found: list[int], needs_gen: bool) -> str:
     return ""
 
 
-def decide(slots: dict, asked: int, today: date, pay_of=_no, by_severe=_no, per_day=_no) -> dict:
+def decide(slots: dict, asked: int, today: date, pay_of=_no, by_severe=_no, per_day=_no, by_visit=_yes) -> dict:
     """다음에 할 일: out(안내만) · unsupported(다루지 않는 세대) · ask(되묻기) · go(답하기)."""
     inside, outside = split_kinds(slots["kinds"])
     if not inside:
         return {"step": "out", "text": out_text(outside)}
     found = generations(slots, today)
-    lack = missing(slots, today, pay_of, by_severe, per_day)
+    lack = missing(slots, today, pay_of, by_severe, per_day, by_visit)
     needs_gen = any("generation" in NEEDS.get(k, ()) for k in inside)
     if any(k in GEN_ONLY for k in inside) and found and not set(found) & set(SUPPORTED):
         return {"step": "unsupported", "text": UNSUPPORTED.format(gens=" · ".join(map(str, found)))}
     can_ask = [n for n in lack if n not in slots.get("unknown", [])]
     if can_ask and asked < MAX_ASK and not slots.get("no_more"):
         return {"step": "ask", "text": ask_text(can_ask, slots, today), "missing": can_ask}
-    plan = {"step": "go", "cases": cases(slots, today, pay_of), "missing": lack}
+    plan = {"step": "go", "cases": cases(slots, today, pay_of, by_visit), "missing": lack}
     if notice := _notice(found, needs_gen):
         plan["notice"] = notice
     return plan
