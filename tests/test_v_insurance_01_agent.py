@@ -385,6 +385,7 @@ def test_unnamed_amount_keeps_exclusion_of_the_topic(bot):
 @pytest.mark.parametrize("text, bad", [
     ("본인부담금의 20%를 보장해요", [20]), ("20%에 해당하는 금액을 보상해요", [20]), ("80%를 본인이 부담해요", [80]),
     ("자기부담률은 80%예요", [80]), ("80%를 보장하고 20%를 부담해요", []), ("자기부담률 20%를 빼고 보상해요", []),
+    ("자기부담률 20%가 보장되고", [20]), ("80%는 본인 부담이에요", [80]), ("80%가 보장돼요. 20%는 본인 부담이에요", []),
     ("20%를 공제한 뒤 지급해요", []), ("20%는 보장하지 않아요", []),
 ])
 def test_swapped_percent_is_caught(bot, text, bad):
@@ -397,3 +398,17 @@ def test_swapped_percent_is_caught(bot, text, bad):
 def test_general_hospital_is_named_with_big_one(bot):
     line = bot.agent.rule_line(bot.coverage.lookup(4, None, "통원", "급여")[0])
     assert "병원 10,000원, 상급종합병원 · 종합병원 20,000원" in line
+
+
+def test_total_of_different_treatments(bot):
+    items = [{"name": "도수치료", "amount": 120000, "count": None}, {"name": "주사", "amount": 60000, "count": None}]
+    s, cases = slots(pay="비급여", visit=None, items=items), [case(visit=None, pay="비급여")]
+    ask, find = "도수 12만 원, 주사 6만 원 냈어요", [("find_rules", {"generation": 4, "treatment": "도수치료"})]
+    each = "도수치료는 84,000원, 주사는 30,000원 돌려받아요 [1]."
+    r = bot.agent.answer(ask, s, cases, FakeLLM(find, f"모두 114,000원 돌려받아요. {each}"))
+    assert r["checked"] == "ok" and "모두 합하면" not in r["text"]
+    r = bot.agent.answer(ask, s, cases, FakeLLM(find, each))
+    assert r["checked"] == "ok" and "모두 합하면 114,000원" in r["text"]
+    # 급여인지 몰라 경우를 나눈 것은 더하지 않는다
+    split = bot.agent.Desk(ask, slots(items=items[1:]), [case(pay="급여"), case(pay="비급여")]).expected()
+    assert len(split) == 2 and bot.check.total(split) is None

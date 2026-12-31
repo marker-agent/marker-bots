@@ -310,6 +310,8 @@ def answer(question: str, slots: dict, cases: list[dict], llm=None, outside: str
             t = t.replace(line, "").strip()
         if any(c["ok"] and c["together"] for c in must) and TOGETHER not in t:
             t += "\n\n" + TOGETHER
+        if (both := check.total(must)) and both["refund"] not in check.money(t):
+            t += f"\n\n모두 합하면 {_won(both['refund'])}을 돌려받아요."
         if desk.unnamed():
             t += "\n\n" + UNNAMED
         if any(c["ok"] for c in must) and "올해 처음" not in t:

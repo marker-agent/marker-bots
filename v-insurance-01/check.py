@@ -28,8 +28,8 @@ OWN_BEFORE = re.compile(r"(?:본인이? ?부담(?:하는|할|금)?|자기부담�
 
 # 비율 바로 뒤 · 바로 앞의 말로 보장받는 비율인지 본인이 내는 비율인지 본다
 _PCT = r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트)"
-COVER_PCT = re.compile(_PCT + r"(?:에 해당하는 금액)?[를을만]?\s*(?:까지 )?(?:보장|보상|지급|환급|돌려)(?!\S{0,3}\s?않)")
-OWN_PCT = re.compile(_PCT + r"(?:에 해당하는 금액)?[를을만]?\s*(?:본인이 |직접 )?(?:부담|공제|내야|내셔야|빼)|자기부담[률금]?[은이]?\s*" + _PCT)
+COVER_PCT = re.compile(_PCT + r"(?:에 해당하는 금액)?[를을만가이는은]?\s*(?:까지 )?(?:보장|보상|지급|환급|돌려)(?!\S{0,3}\s?않)")
+OWN_PCT = re.compile(_PCT + r"(?:에 해당하는 금액)?[를을만가이는은]?\s*(?:본인이? |직접 )?(?:부담|공제|내야|내셔야|빼)|자기부담[률금]?[은이]?\s*" + _PCT)
 
 
 def _f(s: str | None) -> float:
@@ -95,6 +95,16 @@ def _promises(sentence: str, limits: set[int]) -> bool:
     return not (LIMIT.search(sentence) and said <= limits)
 
 
+def total(calcs: list[dict]) -> dict | None:
+    """함께 받는 서로 다른 치료의 합계 {"refund", "self", "amount"}. 경우를 나눈 결과(세대 · 급여 여부 · 병원 종류)는 더하지 않는다."""
+    if len(calcs) < 2 or any(not c["ok"] or len(c["cases"]) != 1 for c in calcs):
+        return None
+    if len({c["item"] for c in calcs}) < len(calcs) or len({c["generation"] for c in calcs}) > 1:
+        return None
+    return {"refund": sum(c["cases"][0]["refund"] for c in calcs), "self": sum(c["cases"][0]["self"] for c in calcs),
+            "amount": sum(c["amount"] * c["count"] for c in calcs)}
+
+
 def _swapped(text: str, calcs: list[dict], slots: dict) -> list[int]:
     """돌려받는다고 쓴 금액이 본인 부담이거나 낸 금액이고, 본인이 낸다고 쓴 금액이 돌려받을 금액인 것."""
     cases = [case for c in calcs for case in c["cases"]]
@@ -102,6 +112,8 @@ def _swapped(text: str, calcs: list[dict], slots: dict) -> list[int]:
         return []
     refund, own = {c["refund"] for c in cases}, {c["self"] for c in cases}
     paid = {i.get("amount") for i in slots.get("items") or []}
+    if both := total(calcs):
+        refund, own, paid = refund | {both["refund"]}, own | {both["self"]}, paid | {both["amount"]}
     bad = set()
     for won, start, end in _money_at(text):
         before, after = text[max(0, start - 20):start], text[end:end + 25]
@@ -134,6 +146,7 @@ def problems(text: str, sources: list[dict], calcs: list[dict], rules: list[dict
         out.append(f"없는 근거 번호예요: {bad}")
     ok = known_numbers(sources, [*calcs, *must], rules, user_text, slots)
     said = money(text)
+    ok["won"] |= set((total(list(must)) or {}).values())
     if bad := sorted(said - ok["won"] - {0}):
         out.append("계산기 · 규칙표 · 근거에 없는 금액이에요: " + ", ".join(f"{n:,}원" for n in bad))
     if bad := sorted(percents(text) - ok["pct"]):
@@ -145,7 +158,7 @@ def problems(text: str, sources: list[dict], calcs: list[dict], rules: list[dict
         lost -= {0}
     if lost:
         out.append("답에 빠진 계산 결과예요: " + ", ".join(f"{n:,}원" for n in sorted(lost)))
-    if swapped := _swapped(text, [*calcs, *must], slots):
+    if swapped := _swapped(text, list(must) or calcs, slots):
         out.append("돌려받을 금액과 본인이 내는 금액이 바뀌었어요: " + ", ".join(f"{n:,}원" for n in swapped))
     if swapped := _swapped_pct(text, rules):
         out.append("보장받는 비율과 본인이 내는 비율이 바뀌었어요: " + ", ".join(f"{p:g}%" for p in swapped))
