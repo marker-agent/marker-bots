@@ -1,6 +1,6 @@
 """실손보험 챗봇 (v-insurance-01) API: POST /chat
 
-실행 (이 폴더에서, .env에 NVIDIA_API_KEY):
+실행 (이 폴더에서, .env에 OPENCODE_API_KEY · DATABASE_URL):
     uvicorn app:app --port 8017
 
 되묻기에 답할 때는 앞 응답의 meta.session_id를 session_id로 다시 보낸다. 안 보내면 매번 새 대화다.
@@ -38,7 +38,7 @@ class ChatResponse(BaseModel):
 def chat(req: ChatRequest) -> dict:
     try:
         return ask(req.message, req.session_id)
-    except Exception as e:  # NVIDIA 한도(429) · 붐빔 · 연결 오류는 봇 고장(500)과 구분되게 503
+    except Exception as e:  # LLM 한도(429) · 붐빔 · 연결 오류는 봇 고장(500)과 구분되게 503
         # 408처럼 langchain이 ModelError로 바꾸지 않는 것은 openai 오류 그대로 온다
         if isinstance(e, ModelError) or type(e).__module__.split(".")[0] == "openai":
             raise HTTPException(status_code=503, detail=f"LLM 호출 실패, 잠시 뒤 다시 시도하세요: {e}") from e

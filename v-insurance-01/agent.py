@@ -87,7 +87,7 @@ class Desk:
         out = set()
         for ref in rule["refs"]:
             chunk = retrieval.at_page(ref["source"], ref["page"], f"{rule['group']} {ref.get('clause_title') or ''}",
-                                      ref.get("clause_no"), rule["keywords"])
+                                      ref.get("clause_no"), rule["keywords"], strict=not rule["covered"])
             if chunk is None:
                 chunk = {"chunk_id": f"rule-{rule['id']}-p{ref['page']}", "source": ref["source"], "page": ref["page"], "meta": {},
                          "text": f"[보장 규칙표 · {ref.get('clause_no') or ''} {ref.get('clause_title') or ''}]\n{rule_line(rule)}"}

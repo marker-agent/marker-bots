@@ -4,9 +4,7 @@
     1. 정보 뽑기 (LLM) → 2. 답할 수 있는 질문인가 → 3. 필요한 정보가 있나 → 4. 세대 정하기 (2~4는 코드, rules.py)
     → 5. 에이전트 (agent.py: 약관 검색 · 규칙표 · 계산기) → 6. 확인 (check.py)
 
-※ 색인(#132)이 들어오기 전이라 약관 검색은 가짜 조각(fake_chunks.py)에서 한다. 응답 meta.fake_index가 true
-
-혼자 돌려 보기 (레포 맨 위에서, .env에 NVIDIA_API_KEY). 여러 줄을 주면 한 대화로 이어 묻는다:
+혼자 돌려 보기 (레포 맨 위에서, .env에 OPENCODE_API_KEY · DATABASE_URL). 여러 줄을 주면 한 대화로 이어 묻는다:
     python v-insurance-01/bot.py "도수치료 받았는데 얼마 돌려받아요?" "2022년 3월에 가입했고 통원으로 15만 원 냈어요"
     python v-insurance-01/bot.py --graph      # 노드 구조 (Mermaid)
 """
@@ -34,7 +32,6 @@ from pydantic import BaseModel, Field, ValidationError, model_validator  # noqa:
 import agent  # noqa: E402
 import config  # noqa: E402
 import coverage  # noqa: E402
-import retrieval  # noqa: E402
 import rules  # noqa: E402
 
 load_dotenv(config.ROOT / ".env")
@@ -135,12 +132,10 @@ def llm():
     """LLM은 처음 부를 때 만든다 (그래프 구조만 볼 때 키 없이도 되게)."""
     global _llm
     if _llm is None:
-        from langchain_core.rate_limiters import InMemoryRateLimiter
         from langchain_openai import ChatOpenAI
 
-        limiter = InMemoryRateLimiter(requests_per_second=config.LLM_RPM / 60, check_every_n_seconds=0.2, max_bucket_size=1)
-        _llm = ChatOpenAI(model=config.LLM_MODEL, base_url=config.NVIDIA_BASE_URL, api_key=os.environ["NVIDIA_API_KEY"],
-                          max_retries=config.MAX_RETRIES, timeout=config.LLM_TIMEOUT, rate_limiter=limiter,
+        _llm = ChatOpenAI(model=config.LLM_MODEL, base_url=config.LLM_BASE_URL, api_key=os.environ["OPENCODE_API_KEY"],
+                          max_retries=config.MAX_RETRIES, timeout=config.LLM_TIMEOUT,
                           max_tokens=config.MAX_OUTPUT_TOKENS, temperature=0)
     return _llm
 
@@ -241,7 +236,7 @@ def ask(message: str, session_id: str | None = None) -> dict:
     status = "refused" if result.get("refused") else STATUS[plan["step"]]
     meta = {"status": status, "question": out["question"], "slots": out["slots"], "asked": out["asked"],
             "missing": plan.get("missing", []), "cases": plan.get("cases", []), "session_id": thread,
-            "calcs": result.get("calcs", []), "rules": result.get("rules", []), "checked": result.get("checked"), "fake_index": retrieval.FAKE_INDEX}
+            "calcs": result.get("calcs", []), "rules": result.get("rules", []), "checked": result.get("checked")}
     sources = [{k: s[k] for k in ("chunk_id", "source", "page", "text")} for s in result.get("sources", [])]
     return {"answer": out["messages"][-1].content, "sources": sources, "llm": config.LLM_MODEL, "meta": meta}
 

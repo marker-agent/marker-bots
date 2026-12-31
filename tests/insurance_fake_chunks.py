@@ -1,10 +1,8 @@
-"""색인(#132)이 DB에 들어오기 전까지 쓰는 가짜 조각. 글은 약관에서 짧게 옮긴 진짜 글이고, 조각을 나눈 자리 · 번호만 임시다.
-
-- 색인이 들어오면 이 파일은 지운다 (`retrieval._candidates`를 DB 검색으로 바꾼 뒤).
-- `source`는 documents.csv의 file_name, `page`는 PDF 첫 장이 1. meta 키는 PR #133과 같고, 값이 없는 키는 뺐다.
-"""
+"""v-insurance-01 테스트에 쓰는 가짜 색인 (DB · 임베딩 없이 돈다). 글은 약관에서 짧게 옮긴 것이고, 조각 번호는 진짜 색인과 다르다."""
 
 from __future__ import annotations
+
+import re
 
 # 문서별로 같은 값: (source, meta)
 DOCS = {
@@ -141,3 +139,18 @@ CHUNKS = [
     {"chunk_id": cid, "source": DOCS[cid.split("-")[0]][0], "page": page, "text": _head(meta) + text, "meta": {**DOCS[cid.split("-")[0]][1], **meta}}
     for cid, page, text, meta in ROWS
 ]
+
+
+def load() -> list[dict]:
+    """retrieval._load 대신."""
+    return CHUNKS
+
+
+def similar(query: str, ids: list[str], k: int) -> list[tuple[str, float]]:
+    """retrieval._similar 대신. 두 글자씩 겹치는 비율이 낮으면 상관없는 글로 본다."""
+    def grams(text: str) -> set[str]:
+        return {w[i:i + 2] for w in re.findall(r"[가-힣]+", text) for i in range(len(w) - 1)}
+
+    q = grams(query)
+    scored = [(len(q & grams(c["text"])) / (len(q) or 1), c["chunk_id"]) for c in CHUNKS if c["chunk_id"] in ids]
+    return [(i, 0.5 + s / 2) for s, i in sorted(scored, reverse=True)[:k] if s >= 0.2]

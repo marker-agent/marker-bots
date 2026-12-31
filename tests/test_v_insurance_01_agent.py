@@ -9,8 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import insurance_fake_chunks  # noqa: E402
+
 BOT = Path(__file__).resolve().parents[1] / "v-insurance-01"
-NAMES = ("agent", "calc", "check", "config", "coverage", "fake_chunks", "retrieval")
+NAMES = ("agent", "calc", "check", "config", "coverage", "retrieval")
 
 
 @pytest.fixture(scope="module")
@@ -18,7 +21,9 @@ def bot():
     """다른 봇에도 check · config · retrieval이 있어서 이 폴더 것을 새로 읽고, 끝나면 되돌린다."""
     old = {n: sys.modules.pop(n, None) for n in NAMES}
     sys.path.insert(0, str(BOT))
-    yield SimpleNamespace(**{n: importlib.import_module(n) for n in NAMES})
+    got = SimpleNamespace(**{n: importlib.import_module(n) for n in NAMES}, fake_chunks=insurance_fake_chunks)
+    got.retrieval._load, got.retrieval._similar = insurance_fake_chunks.load, insurance_fake_chunks.similar  # DB 대신
+    yield got
     sys.path.remove(str(BOT))
     for n, m in old.items():
         sys.modules.pop(n, None)
@@ -149,7 +154,7 @@ def test_refuses_without_evidence(bot):
 
 
 def test_rule_table_alone_is_enough_evidence(bot, monkeypatch):
-    monkeypatch.setattr(bot.retrieval, "at_page", lambda *a: None)  # 색인에 그 쪽이 없을 때
+    monkeypatch.setattr(bot.retrieval, "at_page", lambda *a, **k: None)  # 색인에 그 쪽이 없을 때
     s = slots(kinds=["coverage"])
     out = bot.agent.answer("도수치료 보장돼요?", s, [case()], FakeLLM(FIND4, "보장돼요 [1]."))
     assert out["checked"] == "ok" and out["sources"][0]["chunk_id"].startswith("rule-") and out["sources"][0]["page"] == 22
@@ -298,6 +303,51 @@ def test_rule_is_not_cited_with_another_clause(bot):
         for n in desk.cite_rule(rule):
             chunk = desk.sources[n - 1]
             assert chunk["chunk_id"].startswith("rule-") or any(w in chunk["text"] for w in rule["keywords"])
+
+
+def _index(bot, monkeypatch, *rows):
+    """(id, 회사, 세대, meta, 글)로 만든 작은 색인. 비슷한 순서는 적은 순서다."""
+    chunks = [{"chunk_id": i, "source": f"{i.split('-')[0]}.pdf", "page": 1, "text": text, "meta": {"company": co, "generation": gen, **meta}}
+              for i, co, gen, meta, text in rows]
+    monkeypatch.setattr(bot.retrieval, "_load", lambda: chunks)
+    monkeypatch.setattr(bot.retrieval, "_similar", lambda q, ids, k: [(i, 0.6) for i in ids][:k])
+
+
+def _found(bot, query="보험금 청구 서류", company="현대해상"):
+    return [c["chunk_id"] for c in bot.retrieval.search(query, 4, company)]
+
+
+def test_search_skips_future_terms_summary_and_law(bot, monkeypatch):
+    body = {"policy_type": "보통약관", "clause_no": "제7조"}
+    _index(bot, monkeypatch, ("a-p1-c1", "표준", 4, body, "보험금 청구 서류"),
+           ("b-p1-c1", "표준", 4, {**body, "effective_date": "2999-01-01"}, "보험금 청구 서류 새 약관"),
+           ("c-p1-c1", "현대해상", 4, {"policy_type": "요약서"}, "보험금 청구 서류 요약"),
+           ("d-p1-c1", "현대해상", 4, {"policy_type": "관련 법규 · 의료법", "clause_no": "제3조"}, "보험금 청구 서류 법"),
+           ("e-p1-c1", "현대해상", 4, {"policy_type": "별표", "clause_title": "별표1 장해분류표"}, "보험금 청구 장해"),
+           ("f-p1-c1", "현대해상", 4, {"policy_type": "별표", "clause_title": "붙임1 용어의 정의"}, "청구 뜻"))
+    assert _found(bot) == ["a-p1-c1", "f-p1-c1"]
+
+
+def test_search_keeps_one_of_two_editions(bot, monkeypatch):
+    meta, text = {"policy_type": "보통약관", "clause_no": "제10조"}, "보험수익자는 다음의 서류를 제출하고 보험금을 청구하여야 합니다"
+    _index(bot, monkeypatch, ("a-p1-c1", "현대해상", 4, meta, text), ("b-p1-c1", "현대해상", 4, meta, text + "."),
+           ("c-p1-c1", "표준", 4, meta, text))
+    assert _found(bot) == ["a-p1-c1", "c-p1-c1"]  # 표준약관은 회사가 달라 남긴다
+
+
+def test_search_finds_exact_word_that_vector_ranks_low(bot, monkeypatch):
+    meta = {"policy_type": "보통약관"}
+    _index(bot, monkeypatch, *[(f"a{i}-p1-c1", "표준", 4, meta, f"보험료 납입 안내 {i}") for i in range(25)],
+           ("z-p1-c1", "표준", 4, meta, "MRI 보상 한도"))
+    assert "z-p1-c1" in _found(bot, "MRI 한도", None)
+
+
+def test_general_clause_is_cited_only_for_covered_rule(bot, monkeypatch):
+    _index(bot, monkeypatch, ("a-p1-c1", "표준", 4, {"clause_no": "제5조"}, "보험가입금액은 5천만원 이내"))
+    args = ("a.pdf", 1, "한도", "제5조", ["난임"])
+    assert bot.retrieval.at_page(*args) is None
+    assert bot.retrieval.at_page(*args, strict=False)["chunk_id"] == "a-p1-c1"
+    assert bot.retrieval.at_page("a.pdf", 1, "한도", "제4조", ["난임"], strict=False) is None
 
 
 def test_blank_words_from_llm_do_not_break_extract():
